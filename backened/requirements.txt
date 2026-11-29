@@ -1,2 +1,12 @@
+fastapi
+uvicorn
 mysql-connector-python
 python-dotenv
+joblib
+numpy
+pandas
+scikit-learn
+pydantic
+openpyxl
+matplotlib
+httpx

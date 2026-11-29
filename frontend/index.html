@@ -1,138 +1,852 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CropCare | Smart Crop Analysis</title>
-    <link rel="stylesheet" href="style.css">
+    <title>GramDrishti AI – Crop Stress and Irrigation Priority Decision Support System</title>
+    <link rel="stylesheet" href="style.css?v=6">
+    <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body>
 
-<header>
-    <div class="logo">🌱 CropCare</div>
-    <nav>Smart Agriculture | Telangana & Andhra Pradesh</nav>
+<!-- TOP-LEFT SLIDE-OUT HAMBURGER DRAWER -->
+<div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+<aside id="navDrawer" class="nav-drawer" aria-label="Main Menu">
+    <div class="drawer-header">
+        <div>
+            <div class="drawer-brand">GramDrishti AI</div>
+            <div class="drawer-sub">Agriculture Officer Portal</div>
+        </div>
+        <button type="button" id="closeDrawerBtn" class="icon-btn" aria-label="Close Menu">&times;</button>
+    </div>
+
+    <nav class="drawer-nav">
+        <button type="button" class="drawer-link" data-route="village">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <span data-i18n="nav_village">Village Officer</span>
+        </button>
+        <button type="button" class="drawer-link" data-route="mandal">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            <span data-i18n="nav_mandal">Mandal Officer</span>
+        </button>
+        <button type="button" class="drawer-link" data-route="reports">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            <span data-i18n="nav_reports">Reports</span>
+        </button>
+    </nav>
+
+    <div class="drawer-footer">
+        <div id="dbStatusBadge" class="status-pill status-pending">Connecting to server...</div>
+        <div class="drawer-toggles">
+            <button type="button" class="ctrl-pill-btn js-lang-toggle" aria-label="Switch Language">తెలుగు / EN</button>
+            <button type="button" class="ctrl-pill-btn js-theme-toggle" aria-label="Switch Dark or Light Mode">Dark Mode</button>
+        </div>
+        <button type="button" id="returnHomeBtn" class="home-link-btn" data-i18n="nav_home">Back to Home</button>
+    </div>
+</aside>
+
+<!-- PERSISTENT TOP HEADER (HIDDEN ON HOME OR FLOATING HAMBURGER) -->
+<header id="appHeader" class="app-header hidden">
+    <div class="header-left">
+        <button type="button" id="headerHamburgerBtn" class="hamburger-btn" aria-label="Open Navigation Menu">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <div>
+            <div class="header-brand">GramDrishti AI</div>
+            <div id="headerSectionTitle" class="header-section">Village Officer</div>
+        </div>
+    </div>
+    <div class="header-right top-controls">
+        <button type="button" class="ctrl-pill-btn js-lang-toggle">తెలుగు / EN</button>
+        <button type="button" class="ctrl-pill-btn js-theme-toggle">Dark Mode</button>
+        <span class="data-origin-badge" data-i18n="badge_ready">Smart Crop Helper</span>
+    </div>
 </header>
 
-<main>
-    <section class="hero">
-        <h1>Smart Crop Stress Detection</h1>
-        <p>Analyze your crop conditions and make informed irrigation decisions.</p>
-    </section>
+<div id="globalLoading" class="loading-strip hidden" data-i18n="loading_msg">Loading farm data...</div>
+<div id="globalError" class="error-strip hidden"></div>
 
-    <form id="cropForm">
+<!-- ==========================================
+     1. STARTING PAGE – HOME SCREEN
+========================================== -->
+<section id="page-home" class="page page-home active">
+    <video class="hero-video" autoplay muted loop playsinline poster="assets/hero-farm.jpg" aria-hidden="true">
+        <source src="assets/hero-farm.mp4" type="video/mp4">
+    </video>
+    <button type="button" id="homeHamburgerBtn" class="hamburger-btn hamburger-floating" aria-label="Open Navigation Menu">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+    </button>
+    <div class="hero-top-controls">
+        <button type="button" class="ctrl-pill-btn hero-ctrl js-lang-toggle">తెలుగు / EN</button>
+        <button type="button" class="ctrl-pill-btn hero-ctrl js-theme-toggle">Dark Mode</button>
+    </div>
 
-        <h2>📍 Field Information</h2>
-        <div class="form-grid">
-            <label>State
-                <input name="state" placeholder="Telangana" required>
-            </label>
-            <label>District
-                <input name="district" placeholder="Hyderabad" required>
-            </label>
-            <label>Crop Type
-                <input name="crop_type" placeholder="Rice" required>
-            </label>
-            <label>Soil Type
-                <input name="soil_type" placeholder="Black soil" required>
-            </label>
-            <label>Irrigation Method
-                <input name="irrigation_method" placeholder="Drip" required>
-            </label>
-            <label>Growth Stage
-                <input name="growth_stage" placeholder="Vegetative" required>
-            </label>
+    <div class="hero-overlay">
+        <div class="hero-content">
+            <div class="hero-kicker" data-i18n="hero_kicker">Easy Crop Health &amp; Watering Guide</div>
+            <h1 class="hero-title">GramDrishti AI</h1>
+            <p class="hero-subtitle" data-i18n="hero_sub">Check crop stress and see which farm needs water first</p>
+            <button type="button" id="heroOpenMenuBtn" class="hero-cta" data-i18n="hero_cta">Open Menu</button>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================
+     2. VILLAGE OFFICER PAGE – FARMER LIST
+========================================== -->
+<section id="page-village" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <h2 data-i18n="vo_title">Farmers &amp; Their Fields</h2>
+                <p id="villageSubtitle" class="muted-text" data-i18n="vo_sub">See all farmers, check crop health, or add a new farmer</p>
+            </div>
+            <div class="toolbar-actions">
+                <button type="button" id="openSummaryBtn" class="btn-warning" data-i18n="btn_summary_list">Summary (Need Water)</button>
+                <button type="button" id="openAddFarmerBtn" class="btn-primary" data-i18n="btn_add_farmer">+ Add Farmer</button>
+            </div>
         </div>
 
-        <h2>🌡️ Soil & Weather Conditions</h2>
-        <div class="form-grid">
-            <label>Soil Moisture (m³/m³)
-                <input type="number" step="any" name="soil_moisture_m3_m3" required>
-            </label>
-            <label>Soil Temperature (°C)
-                <input type="number" step="any" name="soil_temperature_c" required>
-            </label>
-            <label>Air Temperature (°C)
-                <input type="number" step="any" name="air_temperature_c" required>
-            </label>
-            <label>Relative Humidity (%)
-                <input type="number" step="any" name="relative_humidity_pct" required>
-            </label>
-            <label>Rainfall (mm/day)
-                <input type="number" step="any" name="rainfall_mm_day" required>
-            </label>
-            <label>ET0 (mm/day)
-                <input type="number" step="any" name="et0_mm_day" required>
-            </label>
-            <label>Actual ET (mm/day)
-                <input type="number" step="any" name="actual_et_mm_day" required>
-            </label>
-            <label>NDVI
-                <input type="number" step="any" name="ndvi" required>
-            </label>
+        <div class="kpi-grid-4 vo-kpi-strip">
+            <div class="kpi-box">
+                <span data-i18n="kpi_farmers">Total Farmers</span>
+                <strong id="voKpiFarmers">0</strong>
+            </div>
+            <div class="kpi-box">
+                <span data-i18n="kpi_fields">Total Fields</span>
+                <strong id="voKpiFields">0</strong>
+            </div>
+            <div class="kpi-box kpi-high">
+                <span data-i18n="kpi_high_stress">High Stress Fields</span>
+                <strong id="voKpiHighStress">0</strong>
+            </div>
+            <div class="kpi-box kpi-med">
+                <span data-i18n="kpi_high_prio">Need Water Now</span>
+                <strong id="voKpiHighPrio">0</strong>
+            </div>
         </div>
 
-        <h2>🧪 Soil Nutrients & Irrigation</h2>
-        <div class="form-grid">
-            <label>Soil pH
-                <input type="number" step="any" name="soil_ph" required>
-            </label>
-            <label>Organic Carbon (%)
-                <input type="number" step="any" name="soil_organic_carbon_pct" required>
-            </label>
-            <label>Nitrogen (kg/ha)
-                <input type="number" step="any" name="nitrogen_kg_ha" required>
-            </label>
-            <label>Phosphorus (kg/ha)
-                <input type="number" step="any" name="phosphorus_kg_ha" required>
-            </label>
-            <label>Potassium (kg/ha)
-                <input type="number" step="any" name="potassium_kg_ha" required>
-            </label>
-            <label>Electrical Conductivity (dS/m)
-                <input type="number" step="any" name="electrical_conductivity_ds_m" required>
-            </label>
-            <label>Irrigated in last 7 days?
-                <select name="irrigated_in_last_7_days" required>
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
+        <div class="filter-strip">
+            <div class="field-ctrl">
+                <label for="voVillageFilter" data-i18n="lbl_village">Village</label>
+                <select id="voVillageFilter">
+                    <option value="" data-i18n="opt_all_villages">All Villages</option>
                 </select>
-            </label>
+            </div>
+            <div class="field-ctrl">
+                <label for="voStressFilter" data-i18n="lbl_stress">Crop Health</label>
+                <select id="voStressFilter">
+                    <option value="" data-i18n="opt_all_levels">All Levels</option>
+                    <option value="High" data-i18n="opt_high_stress">High Stress</option>
+                    <option value="Medium" data-i18n="opt_med_stress">Medium Stress</option>
+                    <option value="Low" data-i18n="opt_low_stress">Healthy (Low)</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="voSortSelect" data-i18n="lbl_sort">Sort By</label>
+                <select id="voSortSelect">
+                    <option value="newest" data-i18n="opt_sort_newest">Newest First</option>
+                    <option value="priority" data-i18n="opt_sort_prio">Need Water First</option>
+                    <option value="name" data-i18n="opt_sort_name">Name (A–Z)</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="voSearchInput" data-i18n="lbl_search">Search Farmer</label>
+                <input type="search" id="voSearchInput" data-i18n-placeholder="ph_search" placeholder="Name, ID, village, or crop...">
+            </div>
+            <div class="field-ctrl field-ctrl-stat">
+                <span id="voCountBadge" class="count-pill">0 farmers</span>
+            </div>
         </div>
 
-        <button type="submit" id="analyzeBtn">Analyze Crop</button>
-    </form>
-
-    <section id="results" class="results hidden">
-        <h2>📊 Crop Analysis Results</h2>
-        <div class="result-grid">
-            <div class="result-card">
-                <span>Stress Risk</span>
-                <h3 id="risk">--</h3>
+        <div class="farmer-table-card">
+            <div class="table-wrap">
+                <table class="farmer-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th data-i18n="th_farmer">Farmer Name</th>
+                            <th data-i18n="th_id">ID</th>
+                            <th data-i18n="th_village">Village</th>
+                            <th data-i18n="th_crops">Crops</th>
+                            <th data-i18n="th_area">Farm Size</th>
+                            <th data-i18n="th_status">Crop Health</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="farmerTableBody"></tbody>
+                </table>
             </div>
-            <div class="result-card">
-                <span>Stress Index</span>
-                <h3 id="stress">--</h3>
-            </div>
-            <div class="result-card">
-                <span>Irrigation Score</span>
-                <h3 id="score">--</h3>
-            </div>
-            <div class="result-card">
-                <span>Irrigation Priority</span>
-                <h3 id="priority">--</h3>
+            <div id="farmerPaginationBar" class="table-pagination">
+                <div id="farmerPageInfo" class="page-info">Showing 0 of 0 farmers</div>
+                <div id="farmerPageButtons" class="page-buttons"></div>
             </div>
         </div>
-        <p id="notice"></p>
-    </section>
+    </div>
+</section>
 
-    <p id="error" class="error"></p>
-</main>
+<!-- ==========================================
+     2B. FARMER MULTI-CROP ANALYSIS & IRRIGATION RECOMMENDATION PAGE
+========================================== -->
+<section id="page-analyze" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <button type="button" id="analyzeBackBtn" class="back-link">&larr; Back</button>
+                <h2 id="analyzeHeading">Farmer Multi-Crop Analysis &amp; Irrigation Recommendation</h2>
+                <p id="analyzeSubheading" class="muted-text"></p>
+            </div>
+        </div>
 
-<footer>
-    CropCare | Crop Stress Decision Support System
-</footer>
+        <!-- COMPACT TABS FOR ANALYZE WORKSPACE -->
+        <div class="tier-tabs analyze-tabs" id="analyzeTabs">
+            <button type="button" class="tier-btn active" data-atab="overview" data-i18n="tab_overview">1. Overview &amp; Crops</button>
+            <button type="button" class="tier-btn" data-atab="water" data-i18n="tab_water">2. Water &amp; Weather</button>
+            <button type="button" class="tier-btn" data-atab="actions" data-i18n="tab_actions">3. Action &amp; Decisions</button>
+            <button type="button" class="tier-btn" data-atab="history" data-i18n="tab_history">4. Past Readings</button>
+        </div>
 
-<script src="script.js"></script>
+        <div class="analyze-tab-pane active" data-atab-pane="overview">
+            <!-- A. FARMER OVERVIEW -->
+            <div class="panel">
+                <div class="page-toolbar compact-toolbar">
+                    <h3>A. Farmer Details</h3>
+                    <div class="toolbar-actions">
+                        <button type="button" id="editFarmerToggleBtn" class="btn-outline">Edit Farmer</button>
+                        <button type="button" id="deleteFarmerBtn" class="btn-outline btn-danger-outline">Delete Farmer</button>
+                    </div>
+                </div>
+                <div id="analyzeFarmerOverview" class="kv-grid kv-grid-4"></div>
+                <form id="editFarmerForm" class="form-grid hidden mt-16">
+                    <label>Farmer Name *
+                        <input type="text" id="editFarmerName" required minlength="1" maxlength="150">
+                    </label>
+                    <label>Phone *
+                        <input type="text" id="editFarmerPhone" required minlength="5" maxlength="20">
+                    </label>
+                    <label>Village *
+                        <select id="editFarmerVillage" required></select>
+                    </label>
+                    <div class="form-submit-row align-end">
+                        <button type="submit" class="btn-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- B. INDIVIDUAL CROP ANALYSIS -->
+            <div class="panel">
+                <h3>B. Crop Health Check (Each Crop)</h3>
+                <p class="muted-text mb-12">Each crop grown by this farmer is checked separately using its own field readings.</p>
+                <div id="analyzeCropsGrid" class="multi-crop-grid"></div>
+            </div>
+
+            <!-- C. CROP-WISE IRRIGATION PRIORITY -->
+            <div class="panel">
+                <h3>C. Crop-Wise Irrigation Priority Ranking</h3>
+                <div id="analyzePriorityBanner" class="action-banner"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Priority</th>
+                                <th>Crop</th>
+                                <th>Field / Plot</th>
+                                <th>Growth Stage</th>
+                                <th>Risk Score</th>
+                                <th>Stress Level</th>
+                                <th>Soil Moisture</th>
+                                <th>Irrigation Urgency</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analyzePriorityBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="analyze-tab-pane hidden" data-atab-pane="water">
+            <!-- D. WATER ALLOCATION RECOMMENDATION -->
+            <div class="panel">
+                <h3>D. Crop-Wise Water Split Recommendation</h3>
+                <div id="analyzeAllocationBanner" class="allocation-note"></div>
+                <div class="two-col-grid mt-16">
+                    <div class="chart-box"><canvas id="analyzeChartAllocation"></canvas></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Crop (Field)</th>
+                                    <th>Area</th>
+                                    <th>Allocation Share</th>
+                                    <th>Estimated Water</th>
+                                    <th>Allocation Basis</th>
+                                </tr>
+                            </thead>
+                            <tbody id="analyzeAllocationBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- E. 24-HOUR RAINFALL FORECAST -->
+            <div class="panel">
+                <div class="page-toolbar compact-toolbar">
+                    <div>
+                        <h3>E. 24-Hour Rain Forecast &amp; Advice</h3>
+                    </div>
+                    <div class="field-ctrl min-w-240">
+                        <label for="rainScenarioSelect">Weather Mode</label>
+                        <select id="rainScenarioSelect">
+                            <option value="">Live Weather (Open-Meteo)</option>
+                            <option value="15">Rain Coming (15 mm — Stop Watering)</option>
+                            <option value="4">Light Rain (4 mm — Partial Relief)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="analyzeRainfallMeta" class="kv-grid kv-grid-4"></div>
+                <div id="analyzeRainfallAdvisory" class="action-banner mt-16"></div>
+            </div>
+
+            <!-- F. RECOMMENDED IRRIGATION METHOD -->
+            <div class="panel">
+                <h3>F. Best Watering Method per Crop</h3>
+                <div id="analyzeMethodsGrid" class="multi-crop-grid"></div>
+            </div>
+        </div>
+
+        <div class="analyze-tab-pane hidden" data-atab-pane="actions">
+            <!-- G. FINAL ACTION PLAN -->
+            <div class="panel">
+                <h3>G. Step-by-Step Action Plan</h3>
+                <ol id="analyzeActionPlan" class="action-plan-list"></ol>
+            </div>
+
+            <!-- H. FARMER-IN-THE-LOOP IRRIGATION DECISION & LOG -->
+            <div class="panel" id="analyzeDecisionPanel">
+                <h3>H. Save Farmer's Watering Decision</h3>
+                <p class="muted-text mb-12">Record if the farmer agreed to water, changed the amount, waited for rain, or finished watering.</p>
+                <form id="decisionForm" class="form-grid">
+                    <label>Crop / Field *
+                        <select id="decisionFieldSelect" name="field_id" required></select>
+                    </label>
+                    <label>What Did the Farmer Decide? *
+                        <select id="decisionStatusSelect" name="decision_status" required>
+                            <option value="Accepted">Agreed to Watering Plan</option>
+                            <option value="Modified">Changed Water Amount / Time</option>
+                            <option value="Postponed">Waiting (Rain / Pump Issue)</option>
+                            <option value="Completed">Watering Done</option>
+                        </select>
+                    </label>
+                    <label>Water Given (m³)
+                        <input type="number" step="0.1" min="0" id="decisionAppliedWater" name="applied_water_m3" placeholder="e.g. 120.5">
+                    </label>
+                    <label>Short Note
+                        <input type="text" id="decisionNotes" name="officer_notes" maxlength="500" placeholder="e.g. Will turn on pump at 6 AM">
+                    </label>
+                    <div class="form-submit-row grid-span-all mt-4">
+                        <button type="submit" id="saveDecisionBtn" class="btn-primary">Save Decision</button>
+                    </div>
+                </form>
+                <div id="decisionFeedback" class="muted-text mt-16"></div>
+                <div id="decisionHistoryList" class="decision-history-list mt-16"></div>
+            </div>
+
+            <!-- I. RECORD NEW OBSERVATION FOR SELECTED PLOT -->
+            <div class="panel">
+                <div class="page-toolbar compact-toolbar">
+                    <div>
+                        <h3>I. Update Field Readings (Recheck Crop Health)</h3>
+                        <p class="muted-text">Enter new soil water, weather, or leaf greenness readings for any field</p>
+                    </div>
+                    <button type="button" id="toggleNewObsBtn" class="btn-outline">+ Enter New Readings</button>
+                </div>
+                <form id="newObsForm" class="form-grid form-grid-3 hidden mt-14">
+                    <label>Target Plot *
+                        <select id="newObsFieldSelect" name="field_id" required></select>
+                    </label>
+                    <label>Soil Moisture (m³/m³, 0–1) *
+                        <input type="number" step="0.001" min="0" max="1" name="soil_moisture_m3_m3" value="0.145" required>
+                    </label>
+                    <label>NDVI (-1 to 1) *
+                        <input type="number" step="0.001" min="-1" max="1" name="ndvi" value="0.600" required>
+                    </label>
+                    <label>Air Temp (°C) *
+                        <input type="number" step="0.1" min="-20" max="70" name="air_temperature_c" value="34.0" required>
+                    </label>
+                    <label>Soil Temp (°C) *
+                        <input type="number" step="0.1" min="-20" max="70" name="soil_temperature_c" value="28.5" required>
+                    </label>
+                    <label>Relative Humidity (%) *
+                        <input type="number" step="0.1" min="0" max="100" name="relative_humidity_pct" value="52.0" required>
+                    </label>
+                    <label>Rainfall (mm/day) *
+                        <input type="number" step="0.01" min="0" name="rainfall_mm_day" value="0.5" required>
+                    </label>
+                    <label>ET0 (mm/day) *
+                        <input type="number" step="0.01" min="0" name="et0_mm_day" value="5.6" required>
+                    </label>
+                    <label>Actual ET (mm/day) *
+                        <input type="number" step="0.01" min="0" name="actual_et_mm_day" value="3.4" required>
+                    </label>
+                    <label>Irrigated in Last 7 Days? *
+                        <select name="irrigated_in_last_7_days" required>
+                            <option value="false">No</option>
+                            <option value="true">Yes</option>
+                        </select>
+                    </label>
+                    <div class="form-submit-row grid-span-all">
+                        <button type="submit" id="saveNewObsBtn" class="btn-primary">Save Observation &amp; Re-Analyze</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="analyze-tab-pane hidden" data-atab-pane="history">
+            <!-- HISTORICAL TREND FOR FARMER PLOTS -->
+            <div class="panel">
+                <h3>Past Field Readings (Selected Plot)</h3>
+                <div class="chart-box chart-short"><canvas id="analyzeChartHistory"></canvas></div>
+                <div class="table-wrap mt-16">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Observation Date</th>
+                                <th>Soil Moisture</th>
+                                <th>Air Temp</th>
+                                <th>Humidity</th>
+                                <th>Rainfall</th>
+                                <th>ET0 / Actual ET</th>
+                                <th>NDVI</th>
+                                <th>Stress Level</th>
+                                <th>Priority Score</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analyzeHistoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================
+     3. SUMMARY PAGE – PRIORITISED RISKY FARMERS
+========================================== -->
+<section id="page-summary" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <button type="button" id="summaryBackBtn" class="back-link" data-i18n="btn_back_list">&larr; Back to Farmer List</button>
+                <h2 data-i18n="sum_title">Farmers Who Need Water First</h2>
+                <p id="summarySubtitle" class="muted-text" data-i18n="sum_sub">Shows farmers from most urgent to least urgent in simple words</p>
+            </div>
+            <div class="toolbar-actions">
+                <select id="summaryVillageFilter" class="compact-select">
+                    <option value="">All Villages</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="summary-kpis">
+            <div class="kpi-box kpi-high" data-prio-tab="High Priority">
+                <span data-i18n="prio_high">Water Now (Urgent)</span>
+                <strong id="sumHighCnt">0</strong>
+            </div>
+            <div class="kpi-box kpi-med" data-prio-tab="Medium Priority">
+                <span data-i18n="prio_med">Water Soon</span>
+                <strong id="sumMedCnt">0</strong>
+            </div>
+            <div class="kpi-box kpi-low" data-prio-tab="Low Priority">
+                <span data-i18n="prio_low">Safe (Low Risk)</span>
+                <strong id="sumLowCnt">0</strong>
+            </div>
+        </div>
+
+        <div class="tier-tabs">
+            <button type="button" class="tier-btn active" data-tier="ALL" data-i18n="tier_all">All Farmers</button>
+            <button type="button" class="tier-btn" data-tier="High Priority" data-i18n="prio_high">Water Now</button>
+            <button type="button" class="tier-btn" data-tier="Medium Priority" data-i18n="prio_med">Water Soon</button>
+            <button type="button" class="tier-btn" data-tier="Low Priority" data-i18n="prio_low">Safe</button>
+        </div>
+
+        <div id="summaryListContainer" class="summary-list"></div>
+    </div>
+</section>
+
+<!-- ==========================================
+     4. ADD NEW FARMER PAGE
+========================================== -->
+<section id="page-add-farmer" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <button type="button" id="addFarmerBackBtn" class="back-link">&larr; Back to Farmer List</button>
+                <h2>Register New Farmer &amp; Field</h2>
+                <p class="muted-text">Farmer ID and Field ID are generated automatically in the database upon saving</p>
+            </div>
+        </div>
+
+        <form id="addFarmerForm" class="panel form-panel">
+            <h3>1. Farmer &amp; Location Details</h3>
+            <div class="form-grid">
+                <label>Registration Mode
+                    <select name="existing_farmer_id" id="addExistingFarmerSelect">
+                        <option value="">New Farmer (Create New Record)</option>
+                    </select>
+                </label>
+                <label>Farmer Name *
+                    <input type="text" name="farmer_name" id="addFarmerNameInput" placeholder="e.g. Suresh Reddy" required>
+                </label>
+                <label>Contact Number *
+                    <input type="text" name="phone" id="addFarmerPhoneInput" placeholder="e.g. 9848012345" minlength="5" maxlength="20" required>
+                </label>
+                <label>Village *
+                    <select name="village_id" id="addVillageSelect" required></select>
+                </label>
+                <label>Field Name / Location *
+                    <input type="text" name="field_name" placeholder="e.g. East Canal Plot 3" required>
+                </label>
+            </div>
+
+            <h3>2. Cultivated Crop &amp; Field Profile</h3>
+            <div class="form-grid">
+                <label>Cultivated Land Area (Acres) *
+                    <input type="number" step="0.01" min="0.1" name="area_acres" placeholder="e.g. 3.5" required>
+                </label>
+                <label>Crop Name *
+                    <select name="crop_type" required>
+                        <option value="Cotton">Cotton</option>
+                        <option value="Paddy">Paddy</option>
+                        <option value="Maize">Maize</option>
+                        <option value="Chilli">Chilli</option>
+                        <option value="Groundnut">Groundnut</option>
+                    </select>
+                </label>
+                <label>Crop Growth Stage *
+                    <select name="growth_stage" required>
+                        <option value="Vegetative">Vegetative</option>
+                        <option value="Flowering">Flowering</option>
+                        <option value="Fruiting">Fruiting</option>
+                        <option value="Maturity">Maturity</option>
+                    </select>
+                </label>
+                <label>Soil Type *
+                    <select name="soil_type" required>
+                        <option value="Black">Black</option>
+                        <option value="Red">Red</option>
+                        <option value="Sandy">Sandy</option>
+                        <option value="Loamy">Loamy</option>
+                        <option value="Alluvial">Alluvial</option>
+                    </select>
+                </label>
+                <label>Irrigation Method *
+                    <select name="irrigation_method" required>
+                        <option value="Rainfed">Rainfed</option>
+                        <option value="Borewell">Borewell</option>
+                        <option value="Canal">Canal</option>
+                        <option value="Drip">Drip</option>
+                        <option value="Sprinkler">Sprinkler</option>
+                    </select>
+                </label>
+                <label>Observation Date *
+                    <input type="date" name="observation_date" id="addObsDate" required>
+                </label>
+            </div>
+
+            <h3>3. Agricultural &amp; Weather Observations</h3>
+            <div class="form-grid form-grid-3">
+                <label>Soil Moisture (m³/m³, 0–1) *
+                    <input type="number" step="0.001" min="0" max="1" name="soil_moisture_m3_m3" value="0.150" required>
+                </label>
+                <label>Air Temperature (°C) *
+                    <input type="number" step="0.1" min="-10" max="60" name="air_temperature_c" value="33.5" required>
+                </label>
+                <label>Soil Temperature (°C) *
+                    <input type="number" step="0.1" min="-10" max="60" name="soil_temperature_c" value="29.0" required>
+                </label>
+                <label>Relative Humidity (%, 0–100) *
+                    <input type="number" step="0.1" min="0" max="100" name="relative_humidity_pct" value="52.0" required>
+                </label>
+                <label>Rainfall (mm/day) *
+                    <input type="number" step="0.01" min="0" name="rainfall_mm_day" value="1.2" required>
+                </label>
+                <label>Reference ET0 (mm/day) *
+                    <input type="number" step="0.01" min="0" name="et0_mm_day" value="5.8" required>
+                </label>
+                <label>Actual ET (mm/day) *
+                    <input type="number" step="0.01" min="0" name="actual_et_mm_day" value="3.9" required>
+                </label>
+                <label>NDVI (-1 to 1) *
+                    <input type="number" step="0.001" min="-1" max="1" name="ndvi" value="0.58" required>
+                </label>
+                <label>Soil pH (0–14) *
+                    <input type="number" step="0.01" min="0" max="14" name="soil_ph" value="6.9" required>
+                </label>
+                <label>Organic Carbon (%) *
+                    <input type="number" step="0.01" min="0" max="100" name="soil_organic_carbon_pct" value="0.60" required>
+                </label>
+                <label>Nitrogen (kg/ha) *
+                    <input type="number" step="0.1" min="0" name="nitrogen_kg_ha" value="210" required>
+                </label>
+                <label>Phosphorus (kg/ha) *
+                    <input type="number" step="0.1" min="0" name="phosphorus_kg_ha" value="26" required>
+                </label>
+                <label>Potassium (kg/ha) *
+                    <input type="number" step="0.1" min="0" name="potassium_kg_ha" value="240" required>
+                </label>
+                <label>Electrical Conductivity (dS/m) *
+                    <input type="number" step="0.01" min="0" name="electrical_conductivity_ds_m" value="0.95" required>
+                </label>
+                <label>Irrigated in Last 7 Days? *
+                    <select name="irrigated_in_last_7_days" required>
+                        <option value="false">No</option>
+                        <option value="true">Yes</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-submit-row">
+                <button type="submit" id="saveFarmerBtn" class="btn-primary">Save Farmer &amp; Run ML Analysis</button>
+            </div>
+        </form>
+
+        <div id="addFarmerResult" class="panel success-panel hidden"></div>
+    </div>
+</section>
+
+<!-- ==========================================
+     5. MANDAL OFFICER PAGE
+========================================== -->
+<section id="page-mandal" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <h2 data-i18n="mo_title">Mandal-level Crop &amp; Water Check</h2>
+                <p class="muted-text" data-i18n="mo_sub">Summary of all villages in the selected mandal</p>
+            </div>
+            <div class="toolbar-actions">
+                <select id="mandalSelect" class="compact-select">
+                    <option value="" data-i18n="opt_all_mandals">All Mandals</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="kpi-grid-5">
+            <div class="kpi-box">
+                <span data-i18n="mo_kpi_villages">Villages</span>
+                <strong id="moVillages">0</strong>
+            </div>
+            <div class="kpi-box">
+                <span data-i18n="kpi_farmers">Total Farmers</span>
+                <strong id="moFarmers">0</strong>
+            </div>
+            <div class="kpi-box">
+                <span data-i18n="kpi_fields">Total Fields</span>
+                <strong id="moFields">0</strong>
+            </div>
+            <div class="kpi-box kpi-high">
+                <span data-i18n="kpi_high_prio">Need Water Now</span>
+                <strong id="moHighPrio">0</strong>
+            </div>
+            <div class="kpi-box kpi-med">
+                <span data-i18n="mo_kpi_split">High / Med / Low</span>
+                <strong id="moStressSplit">0 / 0 / 0</strong>
+            </div>
+        </div>
+
+        <div class="two-col-grid">
+            <div class="panel">
+                <h3>Village-wise Stress Distribution (High / Medium / Low)</h3>
+                <div class="chart-box"><canvas id="mandalChartStress"></canvas></div>
+            </div>
+            <div class="panel">
+                <h3>Village Irrigation Priority Comparison</h3>
+                <div class="chart-box"><canvas id="mandalChartPriority"></canvas></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="page-toolbar compact-toolbar">
+                <div>
+                    <h3>Villages Under Selected Mandal</h3>
+                    <p class="muted-text">Click any village row to inspect its farmer list and agricultural analysis</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Village</th>
+                            <th>Mandal</th>
+                            <th>Farmers</th>
+                            <th>Fields</th>
+                            <th>Area (Acres)</th>
+                            <th>High Stress</th>
+                            <th>Medium Stress</th>
+                            <th>Low Stress</th>
+                            <th>High-Priority Irrigation</th>
+                            <th>Avg Soil Moisture</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mandalVillagesBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="mandalVillageDrilldown" class="panel hidden">
+            <div class="page-toolbar compact-toolbar">
+                <div>
+                    <h3 id="drilldownTitle">Village Farmers</h3>
+                    <p id="drilldownSub" class="muted-text"></p>
+                </div>
+                <button type="button" id="drilldownReportBtn" class="btn-secondary">Open Village Report</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Farmer</th>
+                            <th>Field ID</th>
+                            <th>Crop &amp; Stage</th>
+                            <th>Area (ac)</th>
+                            <th>Soil Moisture</th>
+                            <th>Stress Level</th>
+                            <th>Irrigation Priority</th>
+                            <th>Analyze</th>
+                        </tr>
+                    </thead>
+                    <tbody id="drilldownFarmersBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================
+     6. REPORTS PAGE
+========================================== -->
+<section id="page-reports" class="page page-inner">
+    <div class="container">
+        <div class="page-toolbar">
+            <div>
+                <h2 data-i18n="rep_title">Reports &amp; Downloads</h2>
+                <p class="muted-text" data-i18n="rep_sub">Download PDF or Excel reports from live farm records</p>
+            </div>
+            <div class="toolbar-actions">
+                <button type="button" id="exportPdfBtn" class="btn-primary" data-i18n="btn_pdf">Export PDF</button>
+                <button type="button" id="exportExcelBtn" class="btn-secondary" data-i18n="btn_excel">Export Excel</button>
+            </div>
+        </div>
+
+        <div class="filter-strip reports-filters">
+            <div class="field-ctrl">
+                <label for="repTypeSelect">Report Category</label>
+                <select id="repTypeSelect">
+                    <option value="village">Village-wise Crop Stress Report</option>
+                    <option value="farmer">Farmer-wise Field Analysis Report</option>
+                    <option value="crop">Crop-wise Stress Analysis</option>
+                    <option value="irrigation">High-Priority Irrigation Report</option>
+                    <option value="comparison">Village Comparison Report</option>
+                    <option value="mandal">Mandal-level Consolidated Report</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="repMandalSelect">Mandal</label>
+                <select id="repMandalSelect">
+                    <option value="">All Mandals</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="repVillageSelect">Village</label>
+                <select id="repVillageSelect">
+                    <option value="">All Villages</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="repCropSelect">Crop Type</label>
+                <select id="repCropSelect">
+                    <option value="">All Crops</option>
+                </select>
+            </div>
+            <div class="field-ctrl">
+                <label for="repDateFrom">From Date</label>
+                <input type="date" id="repDateFrom">
+            </div>
+            <div class="field-ctrl">
+                <label for="repDateTo">To Date</label>
+                <input type="date" id="repDateTo">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Key Analytical Observations</h3>
+            <ul id="repInsightsList" class="why-list"></ul>
+        </div>
+
+        <div class="two-col-grid">
+            <div class="panel">
+                <h3 id="repChart1Title">Village / Crop Stress Comparison</h3>
+                <div class="chart-box"><canvas id="repChart1"></canvas></div>
+            </div>
+            <div class="panel">
+                <h3 id="repChart2Title">Irrigation Priority &amp; Stress Distribution</h3>
+                <div class="chart-box"><canvas id="repChart2"></canvas></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="page-toolbar compact-toolbar">
+                <h3 id="repTableTitle">Report Data Table</h3>
+                <span id="repRowCount" class="count-pill">0 rows</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Farmer (ID)</th>
+                            <th>Village / Mandal</th>
+                            <th>Field ID</th>
+                            <th>Crop &amp; Stage</th>
+                            <th>Stress Level</th>
+                            <th>Moisture</th>
+                            <th>Irrigation Priority</th>
+                            <th>Recommended Water</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="repTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SINGLE-FARMER SIMPLE SUMMARY MODAL -->
+<div id="farmerSummaryModalBackdrop" class="modal-backdrop hidden">
+    <div class="summary-modal" role="dialog" aria-modal="true" aria-labelledby="modalSumTitle">
+        <div class="modal-header">
+            <div>
+                <div id="modalSumTitle" class="modal-title">Farmer Simple Summary</div>
+                <div id="modalSumHeadline" class="muted-text"></div>
+            </div>
+            <button type="button" id="modalCloseBtn" class="icon-btn modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p id="modalSumOverview" class="simple-summary-lead"></p>
+            <h4 class="modal-section-heading" data-i18n="modal_crops_heading">Crop-by-Crop Status &amp; Water Needed</h4>
+            <ul id="modalSumCrops" class="why-list"></ul>
+            <div id="modalSumWeather" class="allocation-note mt-16"></div>
+            <div id="modalSumNextStep" class="action-banner mt-16"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="modalOpenAnalyzeBtn" class="btn-primary" data-i18n="modal_open_full">Open Full Charts &amp; Details</button>
+            <button type="button" id="modalDoneBtn" class="btn-outline" data-i18n="modal_close">Close</button>
+        </div>
+    </div>
+</div>
+
+<script src="script.js?v=6"></script>
 </body>
 </html>

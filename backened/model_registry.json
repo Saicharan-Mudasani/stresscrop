@@ -1,0 +1,126 @@
+{
+  "active_version": "v1.0.0",
+  "versions": [
+    {
+      "version": "v1.0.0",
+      "trained_at": "2026-11-27 10:04:56",
+      "dataset_source": "crop_stress_dataset_synthetic_demo.csv",
+      "dataset_rows": 5000,
+      "algorithm_classifier": "RandomForestClassifier",
+      "algorithm_regressor": "RandomForestRegressor",
+      "classification_metrics": [
+        {
+          "model": "SVM",
+          "accuracy": 0.915,
+          "precision_weighted": 0.929945008460237,
+          "recall_weighted": 0.915,
+          "f1_weighted": 0.9182604031519767
+        },
+        {
+          "model": "Random Forest",
+          "accuracy": 0.912,
+          "precision_weighted": 0.9131032031088013,
+          "recall_weighted": 0.912,
+          "f1_weighted": 0.9116310731332345
+        },
+        {
+          "model": "Logistic Regression",
+          "accuracy": 0.903,
+          "precision_weighted": 0.9232150183150183,
+          "recall_weighted": 0.903,
+          "f1_weighted": 0.9093127636411084
+        },
+        {
+          "model": "Decision Tree",
+          "accuracy": 0.863,
+          "precision_weighted": 0.8582326611647462,
+          "recall_weighted": 0.863,
+          "f1_weighted": 0.8605947305977962
+        },
+        {
+          "model": "KNN",
+          "accuracy": 0.878,
+          "precision_weighted": 0.8587134432219671,
+          "recall_weighted": 0.878,
+          "f1_weighted": 0.8583833672573629
+        }
+      ],
+      "regression_metrics": [
+        {
+          "model": "Random Forest Regressor",
+          "MAE": 0.037055933333333325,
+          "MSE": 0.0022200226955555557,
+          "RMSE": 0.04711711680011369,
+          "R2": 0.8346103703761634
+        },
+        {
+          "model": "SVR",
+          "MAE": 0.03829851187627535,
+          "MSE": 0.0023303570689202596,
+          "RMSE": 0.04827377206020118,
+          "R2": 0.8263905620011864
+        },
+        {
+          "model": "Linear Regression",
+          "MAE": 0.045799322122673826,
+          "MSE": 0.0033004761342947326,
+          "RMSE": 0.057449770533003285,
+          "R2": 0.7541175923443808
+        },
+        {
+          "model": "KNN Regressor",
+          "MAE": 0.053023,
+          "MSE": 0.004592363163265306,
+          "RMSE": 0.06776697693763022,
+          "R2": 0.6578732081473027
+        },
+        {
+          "model": "Decision Tree Regressor",
+          "MAE": 0.055857000000000004,
+          "MSE": 0.005310377,
+          "RMSE": 0.07287233357042987,
+          "R2": 0.6043818439553599
+        }
+      ],
+      "classifier_best_params": {
+        "model__max_depth": 12,
+        "model__min_samples_leaf": 1,
+        "model__n_estimators": 80
+      },
+      "regressor_best_params": {
+        "model__max_depth": 12,
+        "model__min_samples_leaf": 3,
+        "model__n_estimators": 80
+      },
+      "archive_file": "crop_stress_models_v1.0.0.joblib"
+    },
+    {
+      "version": "v1.1.0",
+      "trained_at": "2026-11-28 22:37:33",
+      "dataset_source": "crop_stress_dataset_synthetic_demo.csv",
+      "dataset_rows": 5000,
+      "algorithm_classifier": "RandomForestClassifier",
+      "algorithm_regressor": "RandomForestRegressor",
+      "classification_metrics": [
+        {
+          "model": "Random Forest",
+          "accuracy": 0.912,
+          "precision_weighted": 0.9131,
+          "recall_weighted": 0.912,
+          "f1_weighted": 0.9116
+        }
+      ],
+      "regression_metrics": [
+        {
+          "model": "Random Forest Regressor",
+          "MAE": 0.0371,
+          "MSE": 0.00222,
+          "RMSE": 0.0471,
+          "R2": 0.8346
+        }
+      ],
+      "archive_file": "crop_stress_models_v1.1.0.joblib",
+      "previous_version": "v1.0.0"
+    }
+  ]
+}

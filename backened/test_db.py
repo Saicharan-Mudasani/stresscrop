@@ -1,15 +1,17 @@
 
-from database import get_connection
+from database import get_connection, get_db_backend
 
 try:
     connection = get_connection()
 
     if connection.is_connected():
-        print("MySQL connected successfully!")
-
+        backend = get_db_backend()
         cursor = connection.cursor()
-        cursor.execute("SELECT DATABASE()")
-        print("Database:", cursor.fetchone()[0])
+        if backend == "mysql":
+            cursor.execute("SELECT DATABASE()")
+        else:
+            cursor.execute("SELECT 'cropcare_local.db'")
+        print(f"Database connected ({backend}):", cursor.fetchone()[0])
 
         cursor.close()
         connection.close()
