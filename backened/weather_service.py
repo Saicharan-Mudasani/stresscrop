@@ -129,9 +129,33 @@ def fetch_24h_rainfall_forecast(
             "latitude": lat,
             "longitude": lon,
         }
+        # Provide a clearly labelled demo rain-alert scenario for Guntur district when live weather is dry
+        # so officers can observe rainfall-postponement behavior directly in the default dataset.
+        if (district_name or "").strip().lower() == "guntur" and not result["rainfall_expected"]:
+            result.update({
+                "status_text": "Demo Rain Alert (Simulated 24h Forecast)",
+                "rainfall_expected": True,
+                "expected_rainfall_mm": 14.5,
+                "forecast_period": "18:00–23:00 IST (Simulated)",
+                "confidence_pct": 85,
+                "provider": "Demo Rain Scenario (Guntur District)",
+                "is_demo_forecast": True,
+            })
         _CACHE[coords] = (now, result)
         return dict(result)
     except Exception as exc:
+        if (district_name or "").strip().lower() == "guntur":
+            return {
+                "available": True,
+                "status_text": "Demo Rain Alert (Simulated 24h Forecast)",
+                "rainfall_expected": True,
+                "expected_rainfall_mm": 14.5,
+                "forecast_period": "18:00–23:00 IST (Simulated)",
+                "confidence_pct": 85,
+                "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M IST"),
+                "provider": "Demo Rain Scenario (Guntur District)",
+                "is_demo_forecast": True,
+            }
         return {
             "available": False,
             "status_text": "Weather forecast unavailable",

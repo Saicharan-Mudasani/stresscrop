@@ -230,9 +230,14 @@ def _ensure_sqlite_seeded(db_path: str) -> None:
                 decision_status TEXT NOT NULL,
                 applied_water_m3 REAL NULL,
                 officer_notes TEXT NULL,
+                follow_up_date TEXT NULL,
                 decided_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
         """)
+        cur.execute("PRAGMA table_info(irrigation_decisions)")
+        cols = {r[1] for r in cur.fetchall()}
+        if "follow_up_date" not in cols:
+            cur.execute("ALTER TABLE irrigation_decisions ADD COLUMN follow_up_date TEXT NULL")
         conn.commit()
         _SQLITE_INITIALIZED = True
     finally:
@@ -252,10 +257,16 @@ def ensure_decisions_table(connection: Any) -> None:
                 decision_status VARCHAR(40) NOT NULL,
                 applied_water_m3 DECIMAL(10,2) NULL,
                 officer_notes VARCHAR(500) NULL,
+                follow_up_date DATE NULL,
                 decided_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (decision_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
+        if get_db_backend() == "sqlite":
+            cur.execute("PRAGMA table_info(irrigation_decisions)")
+            cols = {r[1] for r in cur.fetchall()}
+            if "follow_up_date" not in cols:
+                cur.execute("ALTER TABLE irrigation_decisions ADD COLUMN follow_up_date TEXT NULL")
         connection.commit()
     finally:
         cur.close()

@@ -1396,3 +1396,630 @@ th {
 .modal-section-heading {
     margin: 12px 0 6px;
 }
+
+
+/* Dark Mode Table Zebra, Pagination, Badges & Hover Contrast Fixes */
+[data-theme="dark"] .farmer-table tbody tr,
+[data-theme="dark"] table tbody tr {
+    background: #1e293b;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .farmer-table tbody tr:nth-child(even),
+[data-theme="dark"] table tbody tr:nth-child(even) {
+    background: #162032;
+}
+
+[data-theme="dark"] .farmer-table tbody tr:hover,
+[data-theme="dark"] table tbody tr:hover,
+[data-theme="dark"] .clickable-row:hover {
+    background: #253449;
+}
+
+[data-theme="dark"] .table-pagination {
+    background: #162032;
+    border-top-color: var(--border);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .page-info {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .page-num-btn {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-color: var(--border);
+}
+
+[data-theme="dark"] .page-num-btn.active {
+    background: #166534;
+    color: #ffffff;
+    border-color: #22c55e;
+}
+
+[data-theme="dark"] .count-pill,
+[data-theme="dark"] .data-origin-badge {
+    background: #143326;
+    color: #86efac;
+    border-color: #22c55e;
+}
+
+[data-theme="dark"] .hamburger-btn {
+    background: #0f172a;
+    color: #f1f5f9;
+    border-color: var(--border);
+}
+
+
+/* ==========================================
+   AGRICULTURAL BACKGROUND & FROSTED GLASS UI
+   ========================================== */
+
+.page-inner {
+    background:
+        linear-gradient(180deg, rgba(244, 248, 245, 0.22) 0%, rgba(233, 245, 238, 0.32) 100%),
+        url("assets/hero-farm.jpg") center center / cover no-repeat fixed;
+    min-height: calc(100vh - 64px);
+}
+
+.app-header,
+.panel,
+.farmer-table-card,
+.filter-strip,
+.kpi-box,
+.summary-row-card,
+.crop-analysis-card {
+    background: rgba(255, 255, 255, 0.74);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.farmer-table {
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+.farmer-table tbody td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.summary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.farmer-table tbody tr {
+    background: rgba(255, 255, 255, 0.60);
+}
+
+.farmer-table tbody tr:nth-child(even) {
+    background: rgba(244, 248, 245, 0.70);
+}
+
+.farmer-table tbody tr:hover {
+    background: rgba(233, 245, 238, 0.85);
+}
+
+.table-pagination {
+    background: rgba(255, 255, 255, 0.72);
+}
+
+.page-toolbar h2,
+.page-toolbar .muted-text {
+    color: var(--text);
+    text-shadow: 0 1px 6px rgba(255, 255, 255, 0.85);
+}
+
+/* Dark Mode Frosted Glass over Farm Background */
+[data-theme="dark"] .page-inner {
+    background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.82) 100%),
+        url("assets/hero-farm.jpg") center center / cover no-repeat fixed;
+}
+
+[data-theme="dark"] .app-header,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .farmer-table-card,
+[data-theme="dark"] .filter-strip,
+[data-theme="dark"] .kpi-box,
+[data-theme="dark"] .summary-row-card,
+[data-theme="dark"] .crop-analysis-card {
+    background: rgba(30, 41, 59, 0.80);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+[data-theme="dark"] .farmer-table tbody tr {
+    background: rgba(30, 41, 59, 0.78);
+}
+
+[data-theme="dark"] .farmer-table tbody tr:nth-child(even) {
+    background: rgba(22, 32, 50, 0.84);
+}
+
+[data-theme="dark"] .table-pagination {
+    background: rgba(22, 32, 50, 0.84);
+}
+
+[data-theme="dark"] .page-toolbar h2,
+[data-theme="dark"] .page-toolbar .muted-text {
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+}
+
+
+/* ==========================================
+   MASTER SAAS DESIGN SYSTEM REFINEMENTS
+   ========================================== */
+
+body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+/* Accessible focus rings */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--forest-700);
+    outline-offset: 2px;
+}
+
+/* Clean backdrop scrim matching original bright translucent farm background */
+.page-inner {
+    background:
+        linear-gradient(180deg, rgba(244, 248, 245, 0.22) 0%, rgba(233, 245, 238, 0.32) 100%),
+        url("assets/hero-farm.jpg") center center / cover no-repeat fixed;
+    padding: 24px 0 48px;
+}
+
+[data-theme="dark"] .page-inner {
+    background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.82) 100%),
+        url("assets/hero-farm.jpg") center center / cover no-repeat fixed;
+}
+
+.app-header,
+.panel,
+.farmer-table-card,
+.filter-strip,
+.kpi-box,
+.summary-row-card,
+.crop-analysis-card {
+    background: rgba(255, 255, 255, 0.74);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.03);
+    border-radius: 12px;
+}
+
+[data-theme="dark"] .app-header,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .farmer-table-card,
+[data-theme="dark"] .filter-strip,
+[data-theme="dark"] .kpi-box,
+[data-theme="dark"] .summary-row-card,
+[data-theme="dark"] .crop-analysis-card {
+    background: rgba(30, 41, 59, 0.92);
+    border-color: rgba(51, 65, 85, 0.9);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* Tabular numbers for clean data alignment */
+.kpi-box strong,
+td,
+.kv-item strong {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Consistent button sizing & disabled state */
+.btn-primary,
+.btn-secondary,
+.btn-warning,
+.btn-outline {
+    min-height: 38px;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-outline:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Compact Crop Health Cards + Progressive Disclosure */
+.crop-primary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 10px;
+}
+
+.crop-action-line {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--mint-50);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 8px;
+}
+
+[data-theme="dark"] .crop-action-line {
+    background: #0f172a;
+}
+
+.crop-details {
+    margin-top: 6px;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+}
+
+.crop-details summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--forest-700);
+    -webkit-user-select: none;
+    user-select: none;
+    list-style: none;
+}
+
+.crop-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.crop-details[open] summary {
+    margin-bottom: 8px;
+}
+
+/* Structured Simple Summary Modal */
+.modal-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.modal-kpi {
+    background: var(--mint-50);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.modal-kpi span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.modal-kpi strong {
+    font-size: 15px;
+    color: var(--text);
+}
+
+[data-theme="dark"] .modal-kpi {
+    background: #0f172a;
+}
+
+.modal-crop-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.modal-crop-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 13px;
+}
+
+[data-theme="dark"] .modal-crop-row {
+    background: #0f172a;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 900px) {
+    .crop-primary-grid,
+    .modal-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .two-col-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .page-toolbar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .toolbar-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .summary-modal {
+        padding: 16px;
+        max-height: 92vh;
+    }
+    .crop-primary-grid,
+    .modal-kpis {
+        grid-template-columns: 1fr;
+    }
+    .app-header {
+        padding: 10px 14px;
+    }
+    .data-origin-badge {
+        display: none;
+    }
+}
+
+
+/* Consistent Filter Strip, Summary KPIs & Action Button Alignment */
+.filter-strip {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr 1.5fr auto;
+    gap: 12px;
+    align-items: end;
+}
+
+.filter-strip .field-ctrl-stat {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 2px;
+}
+
+.summary-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.summary-kpis .kpi-box {
+    padding: 14px 16px;
+}
+
+.summary-row-card > div:last-child {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.summary-row-card .btn-summary-row,
+.summary-row-card .btn-primary,
+.farmer-table .btn-summary-row,
+.farmer-table .btn-analyze-row {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 960px) {
+    .filter-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .filter-strip,
+    .summary-kpis {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================
+   LOGIN PAGE & OFFICER SIDEBAR PROFILE
+   ========================================== */
+
+.page-login.active {
+    position: relative;
+    overflow: hidden;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background: rgba(15, 34, 24, 0.45);
+}
+
+.login-card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .login-card {
+    background: rgba(30, 41, 59, 0.96);
+    border-color: var(--border);
+}
+
+.login-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.login-logo-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--forest-900);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.login-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--forest-900);
+    line-height: 1.2;
+}
+
+[data-theme="dark"] .login-title {
+    color: #f1f5f9;
+}
+
+.login-subtitle {
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.login-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.login-form input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-wrap input {
+    padding-right: 64px;
+}
+
+.show-pw-btn {
+    position: absolute;
+    right: 8px;
+    background: transparent;
+    border: none;
+    color: var(--forest-700);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 6px;
+}
+
+.login-submit-btn {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 14.5px;
+}
+
+.login-links-row {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.link-btn {
+    background: none;
+    border: none;
+    color: var(--forest-700);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.login-msg {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--high-bg);
+    color: var(--high-fg);
+    border: 1px solid #fecaca;
+}
+
+.login-msg.info {
+    background: var(--mint-100);
+    color: var(--forest-900);
+    border-color: var(--border);
+}
+
+.drawer-profile {
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.profile-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.profile-role {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.16);
+    color: #dcfce7;
+}
+
+.profile-scope {
+    font-size: 12px;
+    color: #cbe3d5;
+    margin-top: 6px;
+}
+
+.logout-btn {
+    background: rgba(220, 38, 38, 0.18) !important;
+    color: #fecaca !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+}

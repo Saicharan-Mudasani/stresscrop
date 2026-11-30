@@ -1,6 +1,6 @@
 """Agronomic multi-crop prioritisation, relative water allocation, and crop-specific irrigation method recommendations."""
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ml_engine import (
     ACRE_TO_M2,
@@ -287,6 +287,36 @@ def recommend_irrigation_method(crop: Dict[str, Any]) -> Dict[str, Any]:
         "precautions": precautions,
         "practicality": practical,
         "verification_needed": verification_needed,
+        "tutorial": get_irrigation_tutorial(method, crop_type),
+    }
+
+
+def get_irrigation_tutorial(recommended_method: str, crop_type: Optional[str] = None) -> Dict[str, str]:
+    """Return a contextual YouTube tutorial link matching the recommended irrigation method and crop."""
+    m_lower = (recommended_method or "").lower()
+    crop_q = f"+{crop_type}" if crop_type and crop_type != "Unknown" else ""
+    if "drip" in m_lower:
+        return {
+            "title": f"Drip Irrigation Setup & Scheduling{f' for {crop_type}' if crop_type else ''}",
+            "url": f"https://www.youtube.com/results?search_query=drip+irrigation+farming+tutorial{crop_q}",
+            "topic": "Drip Irrigation",
+        }
+    if "sprinkler" in m_lower:
+        return {
+            "title": f"Sprinkler Irrigation Best Practices{f' for {crop_type}' if crop_type else ''}",
+            "url": f"https://www.youtube.com/results?search_query=sprinkler+irrigation+agriculture+tutorial{crop_q}",
+            "topic": "Sprinkler Irrigation",
+        }
+    if "basin" in m_lower or "wetting" in m_lower:
+        return {
+            "title": "Alternate Wetting & Drying (AWD) / Basin Irrigation for Paddy",
+            "url": "https://www.youtube.com/results?search_query=alternate+wetting+and+drying+paddy+irrigation",
+            "topic": "Controlled Basin / AWD",
+        }
+    return {
+        "title": f"Alternate Furrow & Ridge Irrigation{f' for {crop_type}' if crop_type else ''}",
+        "url": f"https://www.youtube.com/results?search_query=furrow+irrigation+agriculture+tutorial{crop_q}",
+        "topic": "Furrow Irrigation",
     }
 
 

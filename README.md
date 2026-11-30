@@ -1,42 +1,37 @@
 # GramDrishti AI — Crop Stress and Irrigation Priority Decision Support System
 
-Decision-support web application built for **Village and Mandal Agriculture Officers** to inspect registered farmers and fields, run ML + FAO-56 crop stress and water-balance analysis, prioritise irrigation, log farmer decisions, monitor villages under mandals, and export PDF & Excel reports in **Simple English** or **Telugu (తెలుగు)** with **Light / Dark Mode**.
+Role-based agricultural decision-support web application built for **Village and Mandal Agriculture Officers** (B.Tech II-I KR24 SDC-I). It integrates Random Forest ML crop stress prediction, FAO-56 soil-water balance calculations, 24-hour weather forecasting, contextual irrigation tutorials, officer field follow-ups, and PDF/Excel reporting in **Simple English** and **Telugu (తెలుగు)** with **Light / Dark Mode**.
 
-> **Data & Model Notice:** The database (`cropcare_db`) contains farmer, field, and observation records paired with Random Forest models trained on synthetic demonstration data (`crop_stress_dataset_synthetic_demo.csv`, 5,000 rows). Soil hydraulic profiles (`Black`, `Alluvial`, `Loamy`, `Red`, `Sandy`) are provisional FAO-56 class estimates. Predictions and water estimates require field verification before agronomic deployment.
+> **Data & Model Notice:** The Random Forest classifier (`accuracy = 0.912`) and regressor (`R² = 0.835`) in `crop_stress_models.joblib` (`v1.0.0`) are trained on synthetic demonstration data (`crop_stress_dataset_synthetic_demo.csv`, 5,000 rows). Soil hydraulic profiles (`Black`, `Alluvial`, `Loamy`, `Red`, `Sandy`) are provisional FAO-56 class estimates. Predictions and water estimates require field verification before agronomic deployment.
 
-## Key Features
-- **Resilient Database Persistence**: Connects to MySQL (`cropcare_db`) when available and automatically falls back to a persistent local SQLite database (`cropcare_local.db`, seeded from `cropcare_db.sql`).
-- **Farmer & Field CRUD**: Register new farmers or add plots to existing farmers (with duplicate phone+village guard), edit farmer details, update crop growth stage, delete plots/farmers, and record new field observations.
-- **FAO-56 Water Balance & ML Priority**: Combines Random Forest stress classification/regression with soil-specific Field Capacity, Wilting Point, TAW, RAW, `Ks` stress coefficient, Vapor Pressure Deficit (`VPD`), `ETc = ET0 * Kc`, Maturity-stage tapering, and 24-hour Open-Meteo rainfall adjustment.
-- **Farmer-in-the-Loop Decision Log**: Record whether the farmer accepted, modified, postponed, or completed irrigation with applied water (`m³`) and notes.
-- **Simple English & Telugu (తెలుగు) + Light/Dark Mode**: Full UI and dynamic farmer analysis localization with `localStorage` persistence.
-- **Mandal Monitoring & Exports**: Mandal/village stress and priority charts, click-to-drilldown village inspection, and PDF / Excel (`.xlsx`) exports.
+## Architecture & Tech Stack
+- **Frontend:** Vanilla HTML5, CSS3, JavaScript (`frontend/index.html`, `style.css`, `script.js`), Chart.js (`vendor/chart.umd.min.js`)
+- **Backend:** Python FastAPI (`backened/app.py`), Pydantic validation, PBKDF2-HMAC-SHA256 + HMAC-SHA256 Bearer auth (`auth_service.py`)
+- **ML & Agronomy:** Scikit-learn Random Forest (`ml_engine.py`, `model_registry.py`), FAO-56 water balance & 100% crop water allocation (`agronomy_service.py`), Open-Meteo 24h forecast (`weather_service.py`)
+- **Database:** MySQL (`cropcare_db`) primary with automatic persistent SQLite fallback (`cropcare_local.db` seeded from `cropcare_db.sql`)
+- **Reporting:** PDF (`matplotlib`) and Excel `.xlsx` (`openpyxl`) via `report_generator.py`
 
-## Folder Structure
-- `cropcare_db.sql` — MySQL schema & seed data
-- `backened/` — FastAPI app (`app.py`), DB layer (`database.py`), ML & FAO-56 engine (`ml_engine.py`), agronomy (`agronomy_service.py`), analytics (`analytics_service.py`), weather (`weather_service.py`), CSV ingestion (`csv_ingestion_service.py`), model registry (`model_registry.py`), reports (`report_generator.py`), and tests (`tests/test_api_integration.py`)
-- `frontend/` — Static web UI (`index.html`, `script.js`, `style.css`, `vendor/chart.umd.min.js`, `assets/`)
+## Database Schema
+- **Geography:** `states` → `districts` → `mandals` → `villages`
+- **Agriculture:** `farmers` → `fields` → `field_observations` → `analysis_reports`
+- **Operations & Auth:** `officer_accounts`, `officer_sessions`, `irrigation_decisions` (with `follow_up_date`), `farmer_prediction_history`, `data_ingestion_logs`
 
-## Setup & Running Locally
+## Role-Based Accounts (Seeded Demo Officers)
+- **Village Officers** (scoped strictly to assigned village):
+  - `vo_aloor` / `Village@123` (Aloor, Chevella Mandal)
+  - `vo_shabad` / `Village@123` (Shabad, Chevella Mandal)
+  - `vo_kambadur` / `Village@123` (Kambadur, Kalyandurg Mandal)
+- **Mandal Officers** (scoped strictly to assigned mandal & its villages):
+  - `mo_chevella` / `Mandal@123` (Chevella Mandal)
+  - `mo_tenali` / `Mandal@123` (Tenali Mandal)
+  - `mo_kalyandurg` / `Mandal@123` (Kalyandurg Mandal)
 
+## Running Locally & Testing
 ```powershell
 cd backened
 pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
-
-### Environment Variables (`backened/.env`)
-- `DB_BACKEND` — `auto` (default: MySQL with SQLite fallback), `mysql`, or `sqlite`
-- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` — MySQL connection settings
-
-### URLs
 - **Web UI:** http://127.0.0.1:8000/ui/
-- **API Docs (Swagger):** http://127.0.0.1:8000/docs
-- **Health Check:** http://127.0.0.1:8000/health
-
-## Running Tests
-
-```powershell
-cd backened
-pytest -v tests/test_api_integration.py
-```
+- **API Docs:** http://127.0.0.1:8000/docs
+- **Run Integration Tests:** `cd backened && pytest -v tests/test_api_integration.py`

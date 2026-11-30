@@ -1,14 +1,23 @@
 from contextlib import contextmanager
 from datetime import date
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import mysql.connector
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+from auth_service import (
+    assert_farmer_authorized,
+    assert_field_authorized,
+    assert_village_authorized,
+    authenticate_officer,
+    get_current_officer,
+    revoke_session,
+)
 
 from analytics_service import (
     build_dashboard_analytics,
@@ -111,6 +120,15 @@ def db_cursor(dictionary: bool = False, commit: bool = False):
 # 3. REQUEST SCHEMAS
 # ==========================================
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=150)
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=150)
+
+
 class CropInput(BaseModel):
     features: Dict[str, Any]
 
@@ -170,6 +188,7 @@ class IrrigationDecisionInput(BaseModel):
     applied_water_m3: Optional[float] = Field(default=None, ge=0)
     observation_id: Optional[int] = Field(default=None, gt=0)
     officer_notes: Optional[str] = Field(default=None, max_length=500)
+    follow_up_date: Optional[date] = None
 
 
 class FarmerRegistrationInput(BaseModel):
@@ -244,7 +263,7 @@ def health():
 
 
 @app.get("/metadata")
-def get_metadata():
+def get_metadata(officer: Dict[str, Any] = Depends(get_current_officer)):
     """Return model feature schema and valid categorical values."""
     return {
         "status": "success",
@@ -260,13 +279,86 @@ def get_metadata():
 
 
 # ==========================================
+# 4B. AUTHENTICATION & SESSION ENDPOINTS
+# ==========================================
+
+@app.post("/api/auth/login")
+def api_login(payload: LoginRequest):
+    """Authenticate an officer account and return a signed Bearer token + role/jurisdiction."""
+    return authenticate_officer(payload.username, payload.password)
+
+
+@app.post("/api/auth/logout")
+def api_logout(officer: Dict[str, Any] = Depends(get_current_officer)):
+    """Revoke the current officer session token server-side."""
+    revoke_session(officer["session_id"])
+    return {"status": "success", "message": "Logged out successfully"}
+
+
+@app.get("/api/auth/me")
+def api_auth_me(officer: Dict[str, Any] = Depends(get_current_officer)):
+    """Return the currently authenticated officer profile and jurisdiction."""
+    return {"status": "success", "officer": officer}
+
+
+@app.post("/api/auth/forgot-password")
+def api_forgot_password(payload: ForgotPasswordRequest):
+    """Provide safe password-reset guidance without leaking whether an account exists."""
+    return {
+        "status": "success",
+        "message": (
+            f"If an active officer account matches '{payload.username.strip()}', "
+            "please contact your Mandal or District Administrator to issue a verified password reset."
+        ),
+    }
+
+
+def _scope_filters_for_officer(
+    officer: Dict[str, Any],
+    mandal_id: Optional[int],
+    village_id: Optional[int],
+) -> Tuple[Optional[int], Optional[int]]:
+    """Enforce role-based mandal/village jurisdiction on analytics and report queries."""
+    role = officer["role"]
+    if role == "admin":
+        return mandal_id, village_id
+    if role == "village_officer":
+        assigned_v = officer["assigned_village_id"]
+        if village_id is not None and village_id != assigned_v:
+            raise HTTPException(status_code=403, detail="Access denied: village is outside your assignment")
+        if mandal_id is not None and mandal_id != officer["assigned_mandal_id"]:
+            raise HTTPException(status_code=403, detail="Access denied: mandal is outside your assignment")
+        return officer["assigned_mandal_id"], assigned_v
+
+    if role == "mandal_officer":
+        assigned_m = officer["assigned_mandal_id"]
+        if mandal_id is not None and mandal_id != assigned_m:
+            raise HTTPException(status_code=403, detail="Access denied: mandal is outside your assignment")
+        if village_id is not None:
+            assert_village_authorized(officer, village_id)
+        return assigned_m, village_id
+
+    raise HTTPException(status_code=403, detail="Unauthorized role")
+
+
+# ==========================================
 # 5. GRAMDRISHTI AI OFFICER ANALYTICS, REGISTRATION & EXPORTS
 # ==========================================
 
 @app.get("/api/filters")
-def api_filters():
-    """Return mandals, villages, crops, stress levels, and observation date bounds."""
-    return get_filter_options()
+def api_filters(officer: Dict[str, Any] = Depends(get_current_officer)):
+    """Return mandals, villages, crops, stress levels, and observation date bounds scoped to officer jurisdiction."""
+    opts = get_filter_options()
+    if officer["role"] == "village_officer":
+        vid = officer["assigned_village_id"]
+        mid = officer["assigned_mandal_id"]
+        opts["villages"] = [v for v in opts["villages"] if v["village_id"] == vid]
+        opts["mandals"] = [m for m in opts["mandals"] if m["mandal_id"] == mid]
+    elif officer["role"] == "mandal_officer":
+        mid = officer["assigned_mandal_id"]
+        opts["villages"] = [v for v in opts["villages"] if v["mandal_id"] == mid]
+        opts["mandals"] = [m for m in opts["mandals"] if m["mandal_id"] == mid]
+    return opts
 
 
 @app.get("/api/dashboard")
@@ -278,13 +370,15 @@ def api_dashboard(
     priority_category: Optional[str] = Query(default=None),
     date_from: Optional[date] = Query(default=None),
     date_to: Optional[date] = Query(default=None),
+    officer: Dict[str, Any] = Depends(get_current_officer),
 ):
-    """Unified officer analytics endpoint powering Village Officer, Mandal Officer, and Reports views."""
+    """Unified officer analytics endpoint scoped to the authenticated officer's jurisdiction."""
     if date_from and date_to and date_from > date_to:
         raise HTTPException(status_code=422, detail="date_from cannot be after date_to")
+    scoped_m, scoped_v = _scope_filters_for_officer(officer, mandal_id, village_id)
     return build_dashboard_analytics(
-        mandal_id=mandal_id,
-        village_id=village_id,
+        mandal_id=scoped_m,
+        village_id=scoped_v,
         crop_type=crop_type,
         stress_category=stress_category,
         priority_category=priority_category,
@@ -294,8 +388,9 @@ def api_dashboard(
 
 
 @app.get("/api/fields/{field_id}/detail")
-def api_field_detail(field_id: int):
+def api_field_detail(field_id: int, officer: Dict[str, Any] = Depends(get_current_officer)):
     """Return complete farmer/field metadata, ML stress analysis, water quantity, and history."""
+    assert_field_authorized(officer, field_id)
     detail = get_field_detail(field_id)
     if not detail:
         raise HTTPException(status_code=404, detail="Field not found")
@@ -308,8 +403,12 @@ def api_farmer_multi_crop_analysis(
     field_id: Optional[int] = Query(default=None, gt=0),
     lang: str = Query(default="en", pattern="^(en|te)$"),
     rain_override_mm: Optional[float] = Query(default=None, ge=0, le=200),
+    officer: Dict[str, Any] = Depends(get_current_officer),
 ):
     """Return multi-crop ML analysis, urgency ranking, water allocation %, 24h forecast, and methods for a farmer."""
+    assert_farmer_authorized(officer, farmer_id)
+    if field_id is not None:
+        assert_field_authorized(officer, field_id)
     result = get_farmer_multi_crop_analysis(
         farmer_id,
         selected_field_id=field_id,
@@ -322,8 +421,13 @@ def api_farmer_multi_crop_analysis(
 
 
 @app.get("/api/farmers/{farmer_id}/prediction-history")
-def api_farmer_prediction_history(farmer_id: int, limit: int = Query(default=30, ge=1, le=200)):
+def api_farmer_prediction_history(
+    farmer_id: int,
+    limit: int = Query(default=30, ge=1, le=200),
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Return prediction history with model_version and timestamps for a farmer."""
+    assert_farmer_authorized(officer, farmer_id)
     return {
         "status": "success",
         "farmer_id": farmer_id,
@@ -332,15 +436,21 @@ def api_farmer_prediction_history(farmer_id: int, limit: int = Query(default=30,
 
 
 @app.post("/api/fields/{field_id}/observations")
-def add_field_observation(field_id: int, observation: ObservationInput):
+def add_field_observation(
+    field_id: int,
+    observation: ObservationInput,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Record a fresh agricultural observation for an existing field and return live ML prediction."""
-    return analyze_field(field_id, observation)
+    assert_field_authorized(officer, field_id)
+    return analyze_field(field_id, observation, officer=officer)
 
 
 @app.post("/api/ingest/csv")
 async def api_ingest_csv(
     ingestion_mode: str = Form(default="prediction_observations"),
     file: UploadFile = File(...),
+    officer: Dict[str, Any] = Depends(get_current_officer),
 ):
     """Ingest a CSV file either as new prediction observations or as a validated labelled training dataset."""
     if ingestion_mode not in {"prediction_observations", "labelled_training"}:
@@ -358,12 +468,12 @@ async def api_ingest_csv(
 
 
 @app.get("/api/ingest/logs")
-def api_ingest_logs(limit: int = Query(default=30, ge=1, le=100)):
+def api_ingest_logs(limit: int = Query(default=30, ge=1, le=100), officer: Dict[str, Any] = Depends(get_current_officer)):
     return {"status": "success", "logs": get_ingestion_logs(limit=limit)}
 
 
 @app.get("/api/model/status")
-def api_model_status():
+def api_model_status(officer: Dict[str, Any] = Depends(get_current_officer)):
     return get_model_status()
 
 
@@ -372,6 +482,7 @@ def api_model_retrain(
     dataset_path: Optional[str] = Query(default=None),
     min_f1: float = Query(default=0.75, ge=0.0, le=1.0),
     min_r2: float = Query(default=0.65, ge=0.0, le=1.0),
+    officer: Dict[str, Any] = Depends(get_current_officer),
 ):
     try:
         return retrain_and_evaluate(dataset_path=dataset_path, min_f1=min_f1, min_r2=min_r2)
@@ -380,7 +491,10 @@ def api_model_retrain(
 
 
 @app.post("/api/model/rollback")
-def api_model_rollback(target_version: Optional[str] = Query(default=None)):
+def api_model_rollback(
+    target_version: Optional[str] = Query(default=None),
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     try:
         return rollback_model(target_version=target_version)
     except (FileNotFoundError, ValueError) as exc:
@@ -388,8 +502,14 @@ def api_model_rollback(target_version: Optional[str] = Query(default=None)):
 
 
 @app.post("/api/farmers/register")
-def register_farmer_with_field(payload: FarmerRegistrationInput):
+def register_farmer_with_field(
+    payload: FarmerRegistrationInput,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Register a new farmer, field, initial observation, and ML analysis report atomically."""
+    assert_village_authorized(officer, payload.village_id)
+    if payload.existing_farmer_id is not None:
+        assert_farmer_authorized(officer, payload.existing_farmer_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("""
             SELECT v.village_id, v.village_name, d.district_name AS district, s.state_name AS state
@@ -545,8 +665,13 @@ def register_farmer_with_field(payload: FarmerRegistrationInput):
 
 
 @app.post("/api/fields/{field_id}/decisions")
-def record_irrigation_decision(field_id: int, payload: IrrigationDecisionInput):
+def record_irrigation_decision(
+    field_id: int,
+    payload: IrrigationDecisionInput,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Record a Farmer-in-the-Loop / Officer irrigation decision for a field."""
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, conn):
         ensure_decisions_table(conn)
         cursor.execute("SELECT field_id FROM fields WHERE field_id = %s", (field_id,))
@@ -556,9 +681,9 @@ def record_irrigation_decision(field_id: int, payload: IrrigationDecisionInput):
         cursor.execute("""
             INSERT INTO irrigation_decisions (
                 field_id, observation_id, recommended_water_m3,
-                decision_status, applied_water_m3, officer_notes
+                decision_status, applied_water_m3, officer_notes, follow_up_date
             )
-            VALUES (%s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
         """, (
             field_id,
             payload.observation_id,
@@ -566,6 +691,7 @@ def record_irrigation_decision(field_id: int, payload: IrrigationDecisionInput):
             payload.decision_status,
             payload.applied_water_m3,
             payload.officer_notes.strip() if payload.officer_notes else None,
+            payload.follow_up_date,
         ))
         decision_id = cursor.lastrowid
         return {
@@ -575,17 +701,23 @@ def record_irrigation_decision(field_id: int, payload: IrrigationDecisionInput):
             "field_id": field_id,
             "decision_status": payload.decision_status,
             "applied_water_m3": payload.applied_water_m3,
+            "follow_up_date": str(payload.follow_up_date) if payload.follow_up_date else None,
         }
 
 
 @app.get("/api/fields/{field_id}/decisions")
-def list_irrigation_decisions(field_id: int, limit: int = Query(default=10, ge=1, le=50)):
+def list_irrigation_decisions(
+    field_id: int,
+    limit: int = Query(default=10, ge=1, le=50),
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Return recent Farmer-in-the-Loop irrigation decisions for a field."""
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True) as (cursor, conn):
         ensure_decisions_table(conn)
         cursor.execute("""
             SELECT decision_id, field_id, observation_id, recommended_water_m3,
-                   decision_status, applied_water_m3, officer_notes, decided_at
+                   decision_status, applied_water_m3, officer_notes, follow_up_date, decided_at
             FROM irrigation_decisions
             WHERE field_id = %s
             ORDER BY decision_id DESC
@@ -597,14 +729,23 @@ def list_irrigation_decisions(field_id: int, limit: int = Query(default=10, ge=1
                 r["recommended_water_m3"] = float(r["recommended_water_m3"])
             if r.get("applied_water_m3") is not None:
                 r["applied_water_m3"] = float(r["applied_water_m3"])
+            if r.get("follow_up_date") is not None:
+                r["follow_up_date"] = str(r["follow_up_date"])
             if r.get("decided_at") is not None:
                 r["decided_at"] = str(r["decided_at"])
         return {"status": "success", "field_id": field_id, "decisions": rows}
 
 
 @app.put("/api/farmers/{farmer_id}")
-def update_farmer(farmer_id: int, payload: FarmerUpdate):
+def update_farmer(
+    farmer_id: int,
+    payload: FarmerUpdate,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Update a farmer's name, phone, or village."""
+    assert_farmer_authorized(officer, farmer_id)
+    if payload.village_id is not None:
+        assert_village_authorized(officer, payload.village_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("SELECT farmer_id, farmer_name, phone, village_id FROM farmers WHERE farmer_id = %s", (farmer_id,))
         existing = cursor.fetchone()
@@ -627,8 +768,9 @@ def update_farmer(farmer_id: int, payload: FarmerUpdate):
 
 
 @app.delete("/api/farmers/{farmer_id}")
-def delete_farmer(farmer_id: int):
+def delete_farmer(farmer_id: int, officer: Dict[str, Any] = Depends(get_current_officer)):
     """Delete a farmer and cascade-remove their fields and observations."""
+    assert_farmer_authorized(officer, farmer_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("SELECT farmer_id FROM farmers WHERE farmer_id = %s", (farmer_id,))
         if not cursor.fetchone():
@@ -638,8 +780,13 @@ def delete_farmer(farmer_id: int):
 
 
 @app.put("/api/fields/{field_id}")
-def update_field(field_id: int, payload: FieldUpdate):
+def update_field(
+    field_id: int,
+    payload: FieldUpdate,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     """Update a field's name, area, crop, soil, irrigation method, or growth stage."""
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("SELECT * FROM fields WHERE field_id = %s", (field_id,))
         existing = cursor.fetchone()
@@ -664,8 +811,9 @@ def update_field(field_id: int, payload: FieldUpdate):
 
 
 @app.delete("/api/fields/{field_id}")
-def delete_field(field_id: int):
+def delete_field(field_id: int, officer: Dict[str, Any] = Depends(get_current_officer)):
     """Delete a field/plot and its associated observations."""
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("SELECT field_id FROM fields WHERE field_id = %s", (field_id,))
         if not cursor.fetchone():
@@ -701,21 +849,23 @@ def api_export_report(
     priority_category: Optional[str] = Query(default=None),
     date_from: Optional[date] = Query(default=None),
     date_to: Optional[date] = Query(default=None),
+    officer: Dict[str, Any] = Depends(get_current_officer),
 ):
-    """Generate and stream downloadable PDF or Excel reports."""
+    """Generate and stream downloadable PDF or Excel reports scoped to officer jurisdiction."""
     if date_from and date_to and date_from > date_to:
         raise HTTPException(status_code=422, detail="date_from cannot be after date_to")
 
+    scoped_m, scoped_v = _scope_filters_for_officer(officer, mandal_id, village_id)
     analytics = build_dashboard_analytics(
-        mandal_id=mandal_id,
-        village_id=village_id,
+        mandal_id=scoped_m,
+        village_id=scoped_v,
         crop_type=crop_type,
         stress_category=stress_category,
         priority_category=priority_category,
         date_from=date_from,
         date_to=date_to,
     )
-    location_label = _resolve_location_label(mandal_id, village_id)
+    location_label = _resolve_location_label(scoped_m, scoped_v)
     stamp = date.today().isoformat()
 
     if export_format == "excel":
@@ -741,7 +891,7 @@ def api_export_report(
 # ==========================================
 
 @app.post("/predict")
-def predict_crop_stress(input_data: CropInput):
+def predict_crop_stress(input_data: CropInput, officer: Dict[str, Any] = Depends(get_current_officer)):
     try:
         result = run_stress_prediction(input_data.features)
         return {"status": "success", **result}
@@ -752,7 +902,7 @@ def predict_crop_stress(input_data: CropInput):
 
 
 @app.get("/areas")
-def get_areas():
+def get_areas(officer: Dict[str, Any] = Depends(get_current_officer)):
     with db_cursor(dictionary=True) as (cursor, _):
         cursor.execute("""
             SELECT
@@ -776,9 +926,17 @@ def get_areas():
 
 
 @app.get("/farmers")
-def get_farmers():
+def get_farmers(officer: Dict[str, Any] = Depends(get_current_officer)):
     with db_cursor(dictionary=True) as (cursor, _):
-        cursor.execute("""
+        where_sql = ""
+        params: tuple = ()
+        if officer["role"] == "village_officer":
+            where_sql = "WHERE v.village_id = %s"
+            params = (officer["assigned_village_id"],)
+        elif officer["role"] == "mandal_officer":
+            where_sql = "WHERE m.mandal_id = %s"
+            params = (officer["assigned_mandal_id"],)
+        cursor.execute(f"""
             SELECT
                 f.farmer_id, f.farmer_name, f.phone,
                 v.village_id, v.village_name,
@@ -790,12 +948,13 @@ def get_farmers():
             JOIN districts d ON m.district_id = d.district_id
             JOIN states s ON d.state_id = s.state_id
             LEFT JOIN fields fl ON f.farmer_id = fl.farmer_id
+            {where_sql}
             GROUP BY
                 f.farmer_id, f.farmer_name, f.phone,
                 v.village_id, v.village_name, m.mandal_name,
                 d.district_name, s.state_name
             ORDER BY f.farmer_name
-        """)
+        """, params)
         farmers = cursor.fetchall()
         return {
             "status": "success",
@@ -805,7 +964,8 @@ def get_farmers():
 
 
 @app.post("/farmers")
-def create_farmer(farmer: FarmerCreate):
+def create_farmer(farmer: FarmerCreate, officer: Dict[str, Any] = Depends(get_current_officer)):
+    assert_village_authorized(officer, farmer.village_id)
     with db_cursor(commit=True) as (cursor, _):
         cursor.execute("SELECT village_id FROM villages WHERE village_id = %s", (farmer.village_id,))
         if not cursor.fetchone():
@@ -823,7 +983,12 @@ def create_farmer(farmer: FarmerCreate):
 
 
 @app.get("/fields")
-def get_all_fields(farmer_id: Optional[int] = Query(default=None, gt=0)):
+def get_all_fields(
+    farmer_id: Optional[int] = Query(default=None, gt=0),
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
+    if farmer_id is not None:
+        assert_farmer_authorized(officer, farmer_id)
     with db_cursor(dictionary=True) as (cursor, _):
         query = """
             SELECT
@@ -839,12 +1004,21 @@ def get_all_fields(farmer_id: Optional[int] = Query(default=None, gt=0)):
             JOIN districts d ON m.district_id = d.district_id
             JOIN states s ON d.state_id = s.state_id
         """
-        params = ()
+        clauses = []
+        params_list = []
+        if officer["role"] == "village_officer":
+            clauses.append("v.village_id = %s")
+            params_list.append(officer["assigned_village_id"])
+        elif officer["role"] == "mandal_officer":
+            clauses.append("m.mandal_id = %s")
+            params_list.append(officer["assigned_mandal_id"])
         if farmer_id is not None:
-            query += " WHERE fl.farmer_id = %s"
-            params = (farmer_id,)
+            clauses.append("fl.farmer_id = %s")
+            params_list.append(farmer_id)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY fl.field_id DESC"
-        cursor.execute(query, params)
+        cursor.execute(query, tuple(params_list))
         fields = cursor.fetchall()
         return {
             "status": "success",
@@ -854,7 +1028,8 @@ def get_all_fields(farmer_id: Optional[int] = Query(default=None, gt=0)):
 
 
 @app.get("/farmers/{farmer_id}/fields")
-def get_farmer_fields(farmer_id: int):
+def get_farmer_fields(farmer_id: int, officer: Dict[str, Any] = Depends(get_current_officer)):
+    assert_farmer_authorized(officer, farmer_id)
     with db_cursor(dictionary=True) as (cursor, _):
         cursor.execute("""
             SELECT
@@ -880,7 +1055,8 @@ def get_farmer_fields(farmer_id: int):
 
 
 @app.post("/fields")
-def create_field(field: FieldCreate):
+def create_field(field: FieldCreate, officer: Dict[str, Any] = Depends(get_current_officer)):
+    assert_farmer_authorized(officer, field.farmer_id)
     with db_cursor(commit=True) as (cursor, _):
         cursor.execute("SELECT farmer_id FROM farmers WHERE farmer_id = %s", (field.farmer_id,))
         if not cursor.fetchone():
@@ -909,7 +1085,12 @@ def create_field(field: FieldCreate):
 
 
 @app.post("/analyze/{field_id}")
-def analyze_field(field_id: int, observation: ObservationInput):
+def analyze_field(
+    field_id: int,
+    observation: ObservationInput,
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True, commit=True) as (cursor, _):
         cursor.execute("""
             SELECT
@@ -993,9 +1174,21 @@ def analyze_field(field_id: int, observation: ObservationInput):
 
 
 @app.get("/reports")
-def get_recent_reports(limit: int = Query(default=20, ge=1, le=200)):
+def get_recent_reports(
+    limit: int = Query(default=20, ge=1, le=200),
+    officer: Dict[str, Any] = Depends(get_current_officer),
+):
     with db_cursor(dictionary=True) as (cursor, _):
-        cursor.execute("""
+        where_sql = ""
+        params_list = []
+        if officer["role"] == "village_officer":
+            where_sql = "WHERE v.village_id = %s"
+            params_list.append(officer["assigned_village_id"])
+        elif officer["role"] == "mandal_officer":
+            where_sql = "WHERE m.mandal_id = %s"
+            params_list.append(officer["assigned_mandal_id"])
+        params_list.append(limit)
+        cursor.execute(f"""
             SELECT
                 ar.report_id, ar.field_id, ar.observation_id,
                 ar.predicted_stress_risk, ar.predicted_stress_index,
@@ -1012,9 +1205,10 @@ def get_recent_reports(limit: int = Query(default=20, ge=1, le=200)):
             JOIN districts d ON m.district_id = d.district_id
             JOIN states s ON d.state_id = s.state_id
             JOIN field_observations fo ON ar.observation_id = fo.observation_id
+            {where_sql}
             ORDER BY ar.analyzed_at DESC, ar.report_id DESC
             LIMIT %s
-        """, (limit,))
+        """, tuple(params_list))
         reports = cursor.fetchall()
         return {
             "status": "success",
@@ -1024,7 +1218,8 @@ def get_recent_reports(limit: int = Query(default=20, ge=1, le=200)):
 
 
 @app.get("/fields/{field_id}/reports")
-def get_field_reports(field_id: int):
+def get_field_reports(field_id: int, officer: Dict[str, Any] = Depends(get_current_officer)):
+    assert_field_authorized(officer, field_id)
     with db_cursor(dictionary=True) as (cursor, _):
         cursor.execute("""
             SELECT

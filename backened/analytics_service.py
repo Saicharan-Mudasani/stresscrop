@@ -19,7 +19,6 @@ from ml_engine import (
     calculate_water_requirement,
     derive_recommended_action,
     get_contributing_factors,
-    map_priority_tier,
     map_stress_display,
     run_batch_stress_predictions,
     run_stress_prediction,
@@ -750,6 +749,51 @@ def build_dashboard_analytics(
         cur_f.close()
         conn_f.close()
 
+    # Fetch recent Village Officer field actions & follow-ups for Mandal monitoring
+    recent_officer_actions: List[Dict[str, Any]] = []
+    conn_act = get_connection()
+    cur_act = conn_act.cursor(dictionary=True)
+    try:
+        ensure_decisions_table(conn_act)
+        act_where = []
+        act_params: List[Any] = []
+        if mandal_id is not None:
+            act_where.append("m.mandal_id = %s")
+            act_params.append(mandal_id)
+        if village_id is not None:
+            act_where.append("v.village_id = %s")
+            act_params.append(village_id)
+        act_where_sql = ("WHERE " + " AND ".join(act_where)) if act_where else ""
+        cur_act.execute(
+            f"""
+            SELECT d.decision_id, d.field_id, d.decision_status, d.applied_water_m3,
+                   d.officer_notes, d.follow_up_date, d.decided_at,
+                   fl.field_name, fl.crop_type, f.farmer_id, f.farmer_name,
+                   v.village_name, m.mandal_name
+            FROM irrigation_decisions d
+            JOIN fields fl ON d.field_id = fl.field_id
+            JOIN farmers f ON fl.farmer_id = f.farmer_id
+            JOIN villages v ON f.village_id = v.village_id
+            JOIN mandals m ON v.mandal_id = m.mandal_id
+            {act_where_sql}
+            ORDER BY d.decision_id DESC
+            LIMIT 15
+            """,
+            tuple(act_params),
+        )
+        for ar in cur_act.fetchall():
+            if ar.get("applied_water_m3") is not None:
+                ar["applied_water_m3"] = float(ar["applied_water_m3"])
+            if ar.get("follow_up_date") is not None:
+                ar["follow_up_date"] = str(ar["follow_up_date"])
+            if ar.get("decided_at") is not None:
+                ar["decided_at"] = str(ar["decided_at"])
+            ar["field_code"] = f"FLD-{ar['field_id']:03d}"
+            recent_officer_actions.append(ar)
+    finally:
+        cur_act.close()
+        conn_act.close()
+
     has_field_filters = bool(
         (crop_type and crop_type.lower() != "all")
         or (stress_category and stress_category.lower() != "all")
@@ -849,6 +893,7 @@ def build_dashboard_analytics(
             "avg_priority_score": avg_prio,
         },
         "recent_alerts": recent_alerts,
+        "recent_officer_actions": recent_officer_actions,
         "insights": insights,
         "contributing_factors": get_contributing_factors(top_n=8),
         "charts": {
@@ -1321,7 +1366,7 @@ def get_farmer_multi_crop_analysis(
             cur_d.execute(
                 f"""
                 SELECT decision_id, field_id, observation_id, recommended_water_m3,
-                       decision_status, applied_water_m3, officer_notes, decided_at
+                       decision_status, applied_water_m3, officer_notes, follow_up_date, decided_at
                 FROM irrigation_decisions
                 WHERE field_id IN ({placeholders})
                 ORDER BY decision_id DESC
@@ -1333,6 +1378,8 @@ def get_farmer_multi_crop_analysis(
                     d_row["recommended_water_m3"] = float(d_row["recommended_water_m3"])
                 if d_row.get("applied_water_m3") is not None:
                     d_row["applied_water_m3"] = float(d_row["applied_water_m3"])
+                if d_row.get("follow_up_date") is not None:
+                    d_row["follow_up_date"] = str(d_row["follow_up_date"])
                 if d_row.get("decided_at") is not None:
                     d_row["decided_at"] = str(d_row["decided_at"])
                 decisions_by_field[d_row["field_id"]].append(d_row)

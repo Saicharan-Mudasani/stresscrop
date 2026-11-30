@@ -6,9 +6,10 @@ const API_URL =
         : "http://127.0.0.1:8000";
 
 const state = {
+    officer: null,
     filtersMeta: null,
     dashboard: null,
-    currentRoute: "home",
+    currentRoute: "login",
     previousRoute: "village",
     summaryTier: "ALL",
     selectedDrilldownVillageId: null,
@@ -20,6 +21,72 @@ const state = {
     farmerPageSize: 6,
     charts: {}
 };
+
+const AUTH_TOKEN_KEY = "gd_auth_token";
+
+function getAuthToken() {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || "";
+}
+
+function setAuthToken(token) {
+    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
+async function apiFetch(url, options = {}) {
+    const token = getAuthToken();
+    const headers = new Headers(options.headers || {});
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+    }
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401 && !url.includes("/api/auth/login")) {
+        clearAuthSession("Session expired. Please sign in again.");
+    }
+    return res;
+}
+
+function clearAuthSession(message = "") {
+    setAuthToken("");
+    state.officer = null;
+    state.dashboard = null;
+    state.filtersMeta = null;
+    state.currentAnalysis = null;
+    if ($("drawerProfileBox")) $("drawerProfileBox").classList.add("hidden");
+    if ($("logoutBtn")) $("logoutBtn").classList.add("hidden");
+    if ($("headerLogoutBtn")) $("headerLogoutBtn").classList.add("hidden");
+    closeDrawer();
+    showPage("login");
+    if (message && $("loginMessage")) {
+        $("loginMessage").textContent = message;
+        $("loginMessage").className = "login-msg";
+        $("loginMessage").classList.remove("hidden");
+    }
+}
+
+function applyOfficerSession(officer) {
+    state.officer = officer;
+    const isVO = officer.role === "village_officer";
+    const isAdmin = officer.role === "admin";
+    const roleLabel = isAdmin ? "District Supervisor (All)" : isVO ? "Village Officer" : "Mandal Officer";
+    const scopeLabel = isAdmin
+        ? "All Mandals & All Villages"
+        : isVO
+            ? `${officer.assigned_village_name || "Village"} (${officer.assigned_mandal_name || "Mandal"})`
+            : `${officer.assigned_mandal_name || "Mandal"} (${officer.district_name || "District"})`;
+
+    if ($("drawerProfileBox")) $("drawerProfileBox").classList.remove("hidden");
+    if ($("profileOfficerName")) $("profileOfficerName").textContent = officer.officer_name;
+    if ($("profileOfficerRole")) $("profileOfficerRole").textContent = roleLabel;
+    if ($("profileOfficerScope")) $("profileOfficerScope").textContent = scopeLabel;
+    if ($("logoutBtn")) $("logoutBtn").classList.remove("hidden");
+    if ($("headerLogoutBtn")) $("headerLogoutBtn").classList.remove("hidden");
+
+    document.querySelectorAll(".drawer-link[data-role-allow]").forEach((btn) => {
+        const allowed = (btn.getAttribute("data-role-allow") || "").split(",");
+        btn.classList.toggle("hidden", !allowed.includes(officer.role));
+    });
+}
 
 const I18N = {
     en: {
@@ -342,13 +409,25 @@ function closeDrawer() {
 }
 
 function showPage(pageName, headerTitle = "") {
+    if (pageName !== "login" && (!getAuthToken() || !state.officer)) {
+        pageName = "login";
+    } else if (state.officer) {
+        if (state.officer.role === "village_officer" && pageName === "mandal") {
+            pageName = "village";
+        }
+        if (state.officer.role === "mandal_officer" && pageName === "add-farmer") {
+            pageName = "mandal";
+        }
+    }
+
     document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
     $(`page-${pageName}`).classList.add("active");
 
-    const isHome = pageName === "home";
-    $("appHeader").classList.toggle("hidden", isHome);
+    const hideHeader = pageName === "home" || pageName === "login";
+    $("appHeader").classList.toggle("hidden", hideHeader);
 
     const routeMap = {
+        login: "Officer Sign In",
         village: "Village Officer — Farmer List",
         analyze: "Village Officer — Field Analysis",
         summary: "Village Officer — Prioritised Risky Farmers",
@@ -356,7 +435,7 @@ function showPage(pageName, headerTitle = "") {
         mandal: "Mandal Officer — Village Monitoring",
         reports: "Reports & Analytical Exports"
     };
-    if (!isHome) {
+    if (!hideHeader) {
         $("headerSectionTitle").textContent = headerTitle || routeMap[pageName] || "GramDrishti AI";
     }
 
@@ -400,7 +479,7 @@ $("returnHomeBtn").addEventListener("click", () => showPage("home"));
 async function loadFilterOptions() {
     const [healthRes, filterRes] = await Promise.all([
         fetch(`${API_URL}/health`),
-        fetch(`${API_URL}/api/filters`)
+        apiFetch(`${API_URL}/api/filters`)
     ]);
     const health = await healthRes.json();
     const filters = await filterRes.json();
@@ -472,7 +551,7 @@ async function loadAllData(refreshFilters = false) {
         if (!state.filtersMeta || refreshFilters) {
             await loadFilterOptions();
         }
-        const res = await fetch(`${API_URL}/api/dashboard`);
+        const res = await apiFetch(`${API_URL}/api/dashboard`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to load data");
         state.dashboard = data;
@@ -747,7 +826,7 @@ if ($("editFarmerToggleBtn") && $("editFarmerForm")) {
         if (!fid) return;
         setError("");
         try {
-            const res = await fetch(`${API_URL}/api/farmers/${fid}`, {
+            const res = await apiFetch(`${API_URL}/api/farmers/${fid}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -774,7 +853,7 @@ if ($("deleteFarmerBtn")) {
         if (!confirm(`Delete farmer ${f.farmer_name} (${f.farmer_code}) and all their fields?`)) return;
         setError("");
         try {
-            const res = await fetch(`${API_URL}/api/farmers/${f.farmer_id}`, { method: "DELETE" });
+            const res = await apiFetch(`${API_URL}/api/farmers/${f.farmer_id}`, { method: "DELETE" });
             const d = await res.json();
             if (!res.ok) throw new Error(d.detail || "Failed to delete farmer");
             await loadAllData();
@@ -799,7 +878,7 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
             if (match) resolvedFarmerId = match.farmer_id;
         }
         if (!resolvedFarmerId) {
-            const fRes = await fetch(`${API_URL}/api/fields/${fieldId}/detail`);
+            const fRes = await apiFetch(`${API_URL}/api/fields/${fieldId}/detail`);
             const fData = await fRes.json();
             if (!fRes.ok) throw new Error(fData.detail || "Unable to locate farmer for this field");
             resolvedFarmerId = fData.field.farmer_id;
@@ -807,7 +886,7 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
 
         const rainVal = $("rainScenarioSelect") ? $("rainScenarioSelect").value : "";
         const qs = `?lang=${state.lang}${fieldId ? `&field_id=${fieldId}` : ""}${rainVal !== "" ? `&rain_override_mm=${rainVal}` : ""}`;
-        const res = await fetch(`${API_URL}/api/farmers/${resolvedFarmerId}/analysis${qs}`);
+        const res = await apiFetch(`${API_URL}/api/farmers/${resolvedFarmerId}/analysis${qs}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to load multi-crop farmer analysis");
         state.currentAnalysis = data;
@@ -874,15 +953,13 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
                 head.append(left, stressBadge(`${c.stress_display} Stress`));
 
                 const kv = document.createElement("div");
-                kv.className = "kv-grid";
+                kv.className = "crop-primary-grid";
                 const smPct = c.soil_moisture_m3_m3 !== null ? `${(c.soil_moisture_m3_m3 * 100).toFixed(1)}%` : "Unavailable";
                 [
-                    ["Crop Stage", _fmtVal(c.growth_stage)],
-                    ["Crop Health Risk", c.predicted_stress_index !== null ? `${c.predicted_stress_index.toFixed(2)} (${c.stress_display})` : "Unavailable"],
-                    ["Soil Water Level", smPct],
-                    ["Weather (Temp / Humidity)", c.air_temperature_c !== null ? `${c.air_temperature_c.toFixed(1)} °C / ${_fmtVal(c.relative_humidity_pct, "%", 0)}` : "Unavailable"],
-                    ["Recent Rain", _fmtVal(c.rainfall_mm_day, " mm/day", 1)],
-                    ["Watering Priority", `#${c.farmer_crop_priority} — ${c.priority_tier}`]
+                    ["Crop Stage", trTerm(_fmtVal(c.growth_stage))],
+                    ["Soil Water", smPct],
+                    ["Stress Score", c.predicted_stress_index !== null ? `${c.predicted_stress_index.toFixed(2)}` : "Unavailable"],
+                    ["Priority", `#${c.farmer_crop_priority} (${trTerm(c.priority_tier)})`]
                 ].forEach(([lbl, val]) => {
                     const box = document.createElement("div");
                     box.className = "kv-item";
@@ -892,9 +969,28 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
                     kv.appendChild(box);
                 });
 
+                const actionLine = document.createElement("div");
+                actionLine.className = "crop-action-line";
+                actionLine.innerHTML = `<strong>Action:</strong> `;
+                actionLine.appendChild(document.createTextNode(c.recommended_action || "Monitor field."));
+
+                const details = document.createElement("details");
+                details.className = "crop-details";
+                const sumToggle = document.createElement("summary");
+                sumToggle.textContent = "More Details & Plot Controls ▾";
+                details.appendChild(sumToggle);
+
+                const secInfo = document.createElement("div");
+                secInfo.className = "muted-text";
+                secInfo.style.fontSize = "12.5px";
+                secInfo.style.marginBottom = "8px";
+                const tempTxt = c.air_temperature_c !== null ? `${c.air_temperature_c.toFixed(1)} °C / ${_fmtVal(c.relative_humidity_pct, "%", 0)}` : "N/A";
+                const rainTxt = _fmtVal(c.rainfall_mm_day, " mm/day", 1);
+                secInfo.textContent = `Temp/Humidity: ${tempTxt} • Rain: ${rainTxt} • Soil: ${c.soil_type || "N/A"} • Method: ${c.irrigation_method || "N/A"}`;
+
                 const reasons = document.createElement("ul");
                 reasons.className = "why-list";
-                (c.diagnostic_notes || []).forEach((note) => {
+                (c.diagnostic_notes || []).slice(0, 3).forEach((note) => {
                     const li = document.createElement("li");
                     li.textContent = note;
                     reasons.appendChild(li);
@@ -952,7 +1048,7 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
                 });
                 stageSel.addEventListener("change", async () => {
                     try {
-                        const r = await fetch(`${API_URL}/api/fields/${c.field_id}`, {
+                        const r = await apiFetch(`${API_URL}/api/fields/${c.field_id}`, {
                             method: "PUT",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ growth_stage: stageSel.value }),
@@ -973,7 +1069,7 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
                 delFieldBtn.addEventListener("click", async () => {
                     if (!confirm(`Delete plot ${c.field_code} (${c.crop_type})?`)) return;
                     try {
-                        const r = await fetch(`${API_URL}/api/fields/${c.field_id}`, { method: "DELETE" });
+                        const r = await apiFetch(`${API_URL}/api/fields/${c.field_id}`, { method: "DELETE" });
                         if (!r.ok) throw new Error("Failed to delete plot");
                         await loadAllData();
                         await openAnalyzePage(null, state.previousRoute || "village", farmer.farmer_id, true);
@@ -983,7 +1079,8 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
                 });
                 fieldActions.append(stageSel, delFieldBtn);
 
-                card.append(head, kv, wbDiv, reasons, fieldActions);
+                details.append(secInfo, wbDiv, reasons, fieldActions);
+                card.append(head, kv, actionLine, details);
                 cropsGrid.appendChild(card);
             });
         }
@@ -1157,6 +1254,24 @@ async function openAnalyzePage(fieldId, returnPage = "village", farmerId = null,
             });
 
             card.append(head, bodyDiv);
+            if (m.tutorial && m.tutorial.url) {
+                const tutRow = document.createElement("div");
+                tutRow.style.marginTop = "10px";
+                const a = document.createElement("a");
+                a.href = m.tutorial.url;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.className = "btn-outline";
+                a.style.display = "inline-flex";
+                a.style.alignItems = "center";
+                a.style.gap = "6px";
+                a.style.fontSize = "12.5px";
+                a.style.padding = "5px 10px";
+                a.style.textDecoration = "none";
+                a.textContent = `▶ Watch Tutorial: ${m.tutorial.title}`;
+                tutRow.appendChild(a);
+                card.appendChild(tutRow);
+            }
             methodsGrid.appendChild(card);
         });
 
@@ -1295,8 +1410,9 @@ function populateAnalyzeDecisionAndObsControls(crops) {
         strong.textContent = `${d.crop_label} — ${d.decision_status}`;
         const meta = document.createElement("span");
         const appliedTxt = d.applied_water_m3 !== null && d.applied_water_m3 !== undefined ? ` | Applied: ${d.applied_water_m3} m³` : "";
+        const followTxt = d.follow_up_date ? ` | Follow-up: ${d.follow_up_date}` : "";
         const noteTxt = d.officer_notes ? ` | Note: ${d.officer_notes}` : "";
-        meta.textContent = `${appliedTxt}${noteTxt}`;
+        meta.textContent = `${appliedTxt}${followTxt}${noteTxt}`;
         left.append(strong, meta);
 
         const right = document.createElement("span");
@@ -1314,6 +1430,7 @@ if ($("decisionForm")) {
         const status = $("decisionStatusSelect").value;
         const appliedRaw = $("decisionAppliedWater").value;
         const notes = ($("decisionNotes").value || "").trim();
+        const followUpDate = $("decisionFollowUpDate") ? $("decisionFollowUpDate").value : "";
         const crop = state.currentAnalysis?.crops?.find((c) => c.field_id === fieldId);
         const recWater = crop?.water_recommendation?.calculable ? crop.water_recommendation.water_m3 : null;
 
@@ -1321,7 +1438,7 @@ if ($("decisionForm")) {
         btn.disabled = true;
         btn.textContent = "Saving Decision...";
         try {
-            const res = await fetch(`${API_URL}/api/fields/${fieldId}/decisions`, {
+            const res = await apiFetch(`${API_URL}/api/fields/${fieldId}/decisions`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -1329,6 +1446,7 @@ if ($("decisionForm")) {
                     recommended_water_m3: recWater,
                     applied_water_m3: appliedRaw !== "" ? Number(appliedRaw) : null,
                     officer_notes: notes || null,
+                    follow_up_date: followUpDate || null,
                 }),
             });
             const data = await res.json();
@@ -1376,7 +1494,7 @@ if ($("toggleNewObsBtn") && $("newObsForm")) {
                 electrical_conductivity_ds_m: 0.75,
                 irrigated_in_last_7_days: fd.get("irrigated_in_last_7_days") === "true",
             };
-            const res = await fetch(`${API_URL}/api/fields/${fieldId}/observations`, {
+            const res = await apiFetch(`${API_URL}/api/fields/${fieldId}/observations`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
@@ -1477,13 +1595,13 @@ function renderSummaryPage() {
         const sumBtn = document.createElement("button");
         sumBtn.type = "button";
         sumBtn.className = "btn-summary-row";
-        sumBtn.textContent = "Simple Summary";
+        sumBtn.textContent = t("btn_summary_row");
         sumBtn.addEventListener("click", () => openSimpleFarmerSummary(r.farmer_id, r.field_id));
 
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn-primary";
-        btn.textContent = "Analyze";
+        btn.textContent = t("btn_analyze_row");
         btn.addEventListener("click", () => openAnalyzePage(r.field_id, "summary", r.farmer_id));
         right.append(sumBtn, btn);
 
@@ -1508,6 +1626,7 @@ function closeFarmerSummaryModal() {
     if ($("farmerSummaryModalBackdrop")) {
         $("farmerSummaryModalBackdrop").classList.add("hidden");
     }
+    document.body.classList.remove("modal-open");
 }
 
 async function openSimpleFarmerSummary(farmerId, fieldId) {
@@ -1515,19 +1634,61 @@ async function openSimpleFarmerSummary(farmerId, fieldId) {
     setError("");
     try {
         const qs = `?lang=${state.lang}${fieldId ? `&field_id=${fieldId}` : ""}`;
-        const res = await fetch(`${API_URL}/api/farmers/${farmerId}/analysis${qs}`);
+        const res = await apiFetch(`${API_URL}/api/farmers/${farmerId}/analysis${qs}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not load farmer summary");
 
         const farmer = data.farmer || {};
+        const crops = data.crops || [];
         const simple = data.simple_summary || {};
         _modalTargetFarmerId = farmerId;
-        _modalTargetFieldId = fieldId || data.crops?.[0]?.field_id || null;
+        _modalTargetFieldId = fieldId || crops[0]?.field_id || null;
 
-        $("modalSumTitle").textContent = `${farmer.farmer_name} (${farmer.farmer_code}) — Simple Summary`;
-        $("modalSumHeadline").textContent = simple.headline || "";
+        $("modalSumTitle").textContent = `${farmer.farmer_name} (${farmer.farmer_code})`;
+        $("modalSumHeadline").textContent = `${trTerm(farmer.village_name)} • ${trTerm(farmer.mandal_name)} • ${farmer.phone || "N/A"}`;
+
+        const kpiBox = $("modalSumKpis");
+        if (kpiBox) {
+            kpiBox.innerHTML = "";
+            const top = crops[0];
+            [
+                ["Area", `${farmer.total_cultivated_area_acres} ac`],
+                ["Plots", `${crops.length}`],
+                ["Crops", `${farmer.number_of_crops}`],
+                ["Top Priority", top ? trTerm(top.priority_tier) : "N/A"],
+            ].forEach(([lbl, val]) => {
+                const d = document.createElement("div");
+                d.className = "modal-kpi";
+                const sp = document.createElement("span"); sp.textContent = lbl;
+                const st = document.createElement("strong"); st.textContent = val;
+                d.append(sp, st);
+                kpiBox.appendChild(d);
+            });
+        }
+
+        const cList = $("modalSumCropsList");
+        if (cList) {
+            cList.innerHTML = "";
+            if (!crops.length) {
+                const empty = document.createElement("div");
+                empty.className = "muted-text";
+                empty.textContent = "No crops recorded yet for this farmer.";
+                cList.appendChild(empty);
+            } else {
+                crops.forEach((c) => {
+                    const row = document.createElement("div");
+                    row.className = "modal-crop-row";
+                    const left = document.createElement("div");
+                    const smPct = c.soil_moisture_m3_m3 !== null ? `${(c.soil_moisture_m3_m3 * 100).toFixed(1)}%` : "N/A";
+                    left.innerHTML = `<strong>#${c.farmer_crop_priority} ${trTerm(c.crop_type)}</strong> <span class="muted-text">(${c.field_code} • ${trTerm(c.growth_stage)} • Soil ${smPct})</span><div class="muted-text" style="font-size:12px;margin-top:2px;">${c.recommended_action || ""}</div>`;
+                    const right = stressBadge(trTerm(c.stress_display));
+                    row.append(left, right);
+                    cList.appendChild(row);
+                });
+            }
+        }
+
         $("modalSumOverview").textContent = simple.overview_text || "";
-
         const ul = $("modalSumCrops");
         ul.innerHTML = "";
         (simple.crop_summaries || []).forEach((line) => {
@@ -1535,21 +1696,24 @@ async function openSimpleFarmerSummary(farmerId, fieldId) {
             li.textContent = line;
             ul.appendChild(li);
         });
-        if (!simple.crop_summaries?.length) {
-            const li = document.createElement("li");
-            li.textContent = "No crops recorded yet for this farmer.";
-            ul.appendChild(li);
-        }
 
         $("modalSumWeather").textContent = simple.weather_text || "";
-        $("modalSumNextStep").textContent = simple.next_step || "";
+        $("modalSumNextStep").textContent = simple.next_step || simple.headline || "";
         $("farmerSummaryModalBackdrop").classList.remove("hidden");
+        document.body.classList.add("modal-open");
     } catch (err) {
         setError(err.message);
     } finally {
         setLoading(false);
     }
 }
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        closeFarmerSummaryModal();
+        closeDrawer();
+    }
+});
 
 if ($("modalCloseBtn")) $("modalCloseBtn").addEventListener("click", closeFarmerSummaryModal);
 if ($("modalDoneBtn")) $("modalDoneBtn").addEventListener("click", closeFarmerSummaryModal);
@@ -1652,7 +1816,7 @@ $("addFarmerForm").addEventListener("submit", async (e) => {
     setError("");
 
     try {
-        const res = await fetch(`${API_URL}/api/farmers/register`, {
+        const res = await apiFetch(`${API_URL}/api/farmers/register`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -1716,7 +1880,7 @@ async function renderMandalPage() {
     let url = `${API_URL}/api/dashboard`;
     if (selectedMandalId) url += `?mandal_id=${selectedMandalId}`;
 
-    const res = await fetch(url);
+    const res = await apiFetch(url);
     const data = await res.json();
     if (!res.ok) return;
 
@@ -1810,6 +1974,33 @@ async function renderMandalPage() {
         tr.appendChild(tdBtn);
         vBody.appendChild(tr);
     });
+
+    const actBody = $("mandalActionsBody");
+    if (actBody) {
+        actBody.innerHTML = "";
+        const actions = data.recent_officer_actions || [];
+        if (!actions.length) {
+            actBody.innerHTML = '<tr><td colspan="7" class="empty-state">No Village Officer field decisions logged yet.</td></tr>';
+        } else {
+            actions.forEach((a) => {
+                const tr = document.createElement("tr");
+                [
+                    trTerm(a.village_name),
+                    a.farmer_name,
+                    `${trTerm(a.crop_type)} (${a.field_code})`,
+                    a.decision_status,
+                    a.applied_water_m3 !== null && a.applied_water_m3 !== undefined ? `${a.applied_water_m3} m³` : "—",
+                    a.follow_up_date || "—",
+                    a.officer_notes || "—",
+                ].forEach((val) => {
+                    const td = document.createElement("td");
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                actBody.appendChild(tr);
+            });
+        }
+    }
 }
 
 function showVillageDrilldown(villageObj, records) {
@@ -1906,7 +2097,7 @@ async function loadReportsPage() {
     setError("");
     try {
         const params = buildReportQueryParams();
-        const res = await fetch(`${API_URL}/api/dashboard?${params.toString()}`);
+        const res = await apiFetch(`${API_URL}/api/dashboard?${params.toString()}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to generate report");
 
@@ -2038,7 +2229,7 @@ async function exportReport(format) {
         params.set("report_type", $("repTypeSelect").value);
         params.set("export_format", format);
 
-        const res = await fetch(`${API_URL}/api/reports/export?${params.toString()}`);
+        const res = await apiFetch(`${API_URL}/api/reports/export?${params.toString()}`);
         if (!res.ok) throw new Error("Failed to export report");
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
@@ -2067,7 +2258,123 @@ $("repMandalSelect").addEventListener("change", () => {
 $("exportPdfBtn").addEventListener("click", () => exportReport("pdf"));
 $("exportExcelBtn").addEventListener("click", () => exportReport("excel"));
 
-// Initialize theme, language, and background data so pages open instantaneously
-applyTheme(state.theme);
-applyLanguage(state.lang);
-loadAllData();
+// ==========================================
+// 7. OFFICER LOGIN, LOGOUT & SESSION STARTUP
+// ==========================================
+
+if ($("togglePasswordBtn") && $("loginPassword")) {
+    $("togglePasswordBtn").addEventListener("click", () => {
+        const inp = $("loginPassword");
+        const isPw = inp.type === "password";
+        inp.type = isPw ? "text" : "password";
+        $("togglePasswordBtn").textContent = isPw ? "Hide" : "Show";
+    });
+}
+
+if ($("forgotPasswordBtn")) {
+    $("forgotPasswordBtn").addEventListener("click", async () => {
+        const uname = ($("loginUsername")?.value || "").trim() || "your account";
+        const msgEl = $("loginMessage");
+        try {
+            const res = await fetch(`${API_URL}/api/auth/forgot-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: uname }),
+            });
+            const data = await res.json();
+            if (msgEl) {
+                msgEl.textContent = data.message || "Contact your Mandal or District Administrator to reset your password.";
+                msgEl.className = "login-msg info";
+                msgEl.classList.remove("hidden");
+            }
+        } catch {
+            if (msgEl) {
+                msgEl.textContent = "Contact your Mandal or District Administrator to reset your password.";
+                msgEl.className = "login-msg info";
+                msgEl.classList.remove("hidden");
+            }
+        }
+    });
+}
+
+if ($("loginForm")) {
+    $("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = ($("loginUsername").value || "").trim();
+        const password = $("loginPassword").value || "";
+        const msgEl = $("loginMessage");
+        const btn = $("loginSubmitBtn");
+        if (msgEl) msgEl.classList.add("hidden");
+
+        btn.disabled = true;
+        btn.textContent = "Signing in...";
+        try {
+            const res = await fetch(`${API_URL}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.detail || "Login failed");
+            }
+            setAuthToken(data.access_token);
+            applyOfficerSession(data.officer);
+            $("loginPassword").value = "";
+            const landing = data.officer.role === "mandal_officer" ? "mandal" : "village";
+            showPage(landing);
+            await loadAllData(true);
+        } catch (err) {
+            if (msgEl) {
+                msgEl.textContent = err.message;
+                msgEl.className = "login-msg";
+                msgEl.classList.remove("hidden");
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Sign In";
+        }
+    });
+}
+
+async function performLogout() {
+    try {
+        if (getAuthToken()) {
+            await apiFetch(`${API_URL}/api/auth/logout`, { method: "POST" });
+        }
+    } catch {
+        // Ignore network errors on logout
+    } finally {
+        clearAuthSession("");
+    }
+}
+
+if ($("logoutBtn")) $("logoutBtn").addEventListener("click", performLogout);
+if ($("headerLogoutBtn")) $("headerLogoutBtn").addEventListener("click", performLogout);
+
+async function initAuthSession() {
+    applyTheme(state.theme);
+    applyLanguage(state.lang);
+
+    const token = getAuthToken();
+    if (!token) {
+        showPage("login");
+        return;
+    }
+    try {
+        const res = await apiFetch(`${API_URL}/api/auth/me`);
+        if (!res.ok) {
+            clearAuthSession("");
+            return;
+        }
+        const data = await res.json();
+        applyOfficerSession(data.officer);
+        const landing = data.officer.role === "mandal_officer" ? "mandal" : "village";
+        showPage(landing);
+        await loadAllData(true);
+    } catch {
+        clearAuthSession("");
+    }
+}
+
+initAuthSession();
