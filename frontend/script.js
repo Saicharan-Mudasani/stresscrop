@@ -55,8 +55,9 @@ function clearAuthSession(message = "") {
     if ($("drawerProfileBox")) $("drawerProfileBox").classList.add("hidden");
     if ($("logoutBtn")) $("logoutBtn").classList.add("hidden");
     if ($("headerLogoutBtn")) $("headerLogoutBtn").classList.add("hidden");
+    updateHomeHeroButton();
     closeDrawer();
-    showPage("login");
+    showPage(message ? "login" : "home");
     if (message && $("loginMessage")) {
         $("loginMessage").textContent = message;
         $("loginMessage").className = "login-msg";
@@ -86,6 +87,7 @@ function applyOfficerSession(officer) {
         const allowed = (btn.getAttribute("data-role-allow") || "").split(",");
         btn.classList.toggle("hidden", !allowed.includes(officer.role));
     });
+    updateHomeHeroButton();
 }
 
 const I18N = {
@@ -299,6 +301,7 @@ function applyLanguage(lang) {
         btn.textContent = t("lang_switch");
     });
     applyTheme(state.theme);
+    updateHomeHeroButton();
     if (state.filtersMeta) {
         refreshLocalizedDropdowns();
     }
@@ -401,15 +404,29 @@ function renderChart(canvasId, config) {
 function openDrawer() {
     $("navDrawer").classList.add("open");
     $("drawerBackdrop").classList.remove("hidden");
+    document.body.classList.add("drawer-open");
 }
 
 function closeDrawer() {
     $("navDrawer").classList.remove("open");
     $("drawerBackdrop").classList.add("hidden");
+    document.body.classList.remove("drawer-open");
+}
+
+function updateHomeHeroButton() {
+    const isAuthed = Boolean(getAuthToken() && state.officer);
+    if ($("homeHamburgerBtn")) {
+        $("homeHamburgerBtn").classList.toggle("hidden", !isAuthed);
+    }
+    if ($("heroOpenMenuBtn")) {
+        $("heroOpenMenuBtn").textContent = isAuthed
+            ? t("hero_cta")
+            : (state.lang === "te" ? "లాగిన్" : "Login");
+    }
 }
 
 function showPage(pageName, headerTitle = "") {
-    if (pageName !== "login" && (!getAuthToken() || !state.officer)) {
+    if (pageName !== "login" && pageName !== "home" && (!getAuthToken() || !state.officer)) {
         pageName = "login";
     } else if (state.officer) {
         if (state.officer.role === "village_officer" && pageName === "mandal") {
@@ -420,8 +437,18 @@ function showPage(pageName, headerTitle = "") {
         }
     }
 
-    document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
-    $(`page-${pageName}`).classList.add("active");
+    document.querySelectorAll(".page").forEach((p) => {
+        p.classList.remove("active");
+        const inactiveVideo = p.querySelector("video.hero-video, video.login-video");
+        if (inactiveVideo) inactiveVideo.pause();
+    });
+    const activePage = $(`page-${pageName}`);
+    activePage.classList.add("active");
+    const activeVideo = activePage.querySelector("video.hero-video, video.login-video");
+    if (activeVideo) {
+        activeVideo.muted = true;
+        activeVideo.play().catch(() => {});
+    }
 
     const hideHeader = pageName === "home" || pageName === "login";
     $("appHeader").classList.toggle("hidden", hideHeader);
@@ -453,7 +480,16 @@ function showPage(pageName, headerTitle = "") {
 }
 
 $("homeHamburgerBtn").addEventListener("click", openDrawer);
-$("heroOpenMenuBtn").addEventListener("click", openDrawer);
+$("heroOpenMenuBtn").addEventListener("click", () => {
+    if (getAuthToken() && state.officer) {
+        openDrawer();
+    } else {
+        showPage("login");
+    }
+});
+if ($("loginBackHomeBtn")) {
+    $("loginBackHomeBtn").addEventListener("click", () => showPage("home"));
+}
 $("headerHamburgerBtn").addEventListener("click", openDrawer);
 $("closeDrawerBtn").addEventListener("click", closeDrawer);
 $("drawerBackdrop").addEventListener("click", closeDrawer);
@@ -2358,7 +2394,8 @@ async function initAuthSession() {
 
     const token = getAuthToken();
     if (!token) {
-        showPage("login");
+        updateHomeHeroButton();
+        showPage("home");
         return;
     }
     try {

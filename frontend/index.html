@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GramDrishti AI – Crop Stress and Irrigation Priority Decision Support System</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=20">
     <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body>
@@ -77,50 +77,61 @@
 <!-- ==========================================
      0. OFFICER LOGIN PAGE
      ========================================== -->
-<section id="page-login" class="page page-login active">
-    <video class="hero-video" autoplay muted loop playsinline poster="assets/hero-farm.jpg" aria-hidden="true">
-        <source src="assets/hero-farm.mp4" type="video/mp4">
-    </video>
-    <div class="login-card">
-        <div class="login-brand-row">
-            <div class="login-logo-mark" aria-hidden="true">GD</div>
-            <div>
-                <h1 class="login-title">GramDrishti AI</h1>
-                <p class="login-subtitle">Crop Stress &amp; Irrigation Decision Support</p>
+<section id="page-login" class="page page-login">
+    <div class="login-split-shell">
+        <div class="login-media-pane">
+            <video class="login-video" autoplay muted loop playsinline poster="assets/hero-farm.jpg" aria-hidden="true">
+                <source src="assets/hero-farm.mp4" type="video/mp4">
+            </video>
+            <div class="login-media-overlay">
+                <span class="login-media-badge">Precision Agriculture</span>
+                <h2>Smart Crop Stress &amp; Irrigation Advisory</h2>
+                <p>Monitor field moisture, detect crop stress early, and prioritize water delivery across villages.</p>
             </div>
         </div>
 
-        <form id="loginForm" class="login-form">
-            <label>Officer Username or Email
-                <input type="text" id="loginUsername" name="username" autocomplete="username" placeholder="e.g. vo_aloor or mo_chevella" required>
-            </label>
-
-            <label>Password
-                <div class="password-wrap">
-                    <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required>
-                    <button type="button" id="togglePasswordBtn" class="show-pw-btn" aria-label="Show or hide password">Show</button>
+        <div class="login-card">
+            <div class="login-brand-row">
+                <div class="login-logo-mark" aria-hidden="true">GD</div>
+                <div>
+                    <h1 class="login-title">GramDrishti AI</h1>
+                    <p class="login-subtitle">Crop Stress &amp; Irrigation Decision Support</p>
                 </div>
-            </label>
-
-            <div id="loginMessage" class="login-msg hidden" role="alert"></div>
-
-            <button type="submit" id="loginSubmitBtn" class="btn-primary login-submit-btn">Sign In</button>
-
-            <div class="login-links-row">
-                <button type="button" id="forgotPasswordBtn" class="link-btn">Forgot password?</button>
             </div>
-        </form>
+
+            <form id="loginForm" class="login-form">
+                <label>Officer Username or Email
+                    <input type="text" id="loginUsername" name="username" autocomplete="username" placeholder="e.g. vo_aloor or mo_chevella" required>
+                </label>
+
+                <label>Password
+                    <div class="password-wrap">
+                        <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+                        <button type="button" id="togglePasswordBtn" class="show-pw-btn" aria-label="Show or hide password">Show</button>
+                    </div>
+                </label>
+
+                <div id="loginMessage" class="login-msg hidden" role="alert"></div>
+
+                <button type="submit" id="loginSubmitBtn" class="btn-primary login-submit-btn">Sign In</button>
+
+                <div class="login-links-row">
+                    <button type="button" id="forgotPasswordBtn" class="link-btn">Forgot password?</button>
+                    <button type="button" id="loginBackHomeBtn" class="link-btn">Back to Home</button>
+                </div>
+            </form>
+        </div>
     </div>
 </section>
 
 <!-- ==========================================
      1. STARTING PAGE – HOME SCREEN
 ========================================== -->
-<section id="page-home" class="page page-home">
+<section id="page-home" class="page page-home active">
     <video class="hero-video" autoplay muted loop playsinline poster="assets/hero-farm.jpg" aria-hidden="true">
         <source src="assets/hero-farm.mp4" type="video/mp4">
     </video>
-    <button type="button" id="homeHamburgerBtn" class="hamburger-btn hamburger-floating" aria-label="Open Navigation Menu">
+    <button type="button" id="homeHamburgerBtn" class="hamburger-btn hamburger-floating hidden" aria-label="Open Navigation Menu">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
     </button>
     <div class="hero-top-controls">
@@ -133,7 +144,7 @@
             <div class="hero-kicker" data-i18n="hero_kicker">Easy Crop Health &amp; Watering Guide</div>
             <h1 class="hero-title">GramDrishti AI</h1>
             <p class="hero-subtitle" data-i18n="hero_sub">Check crop stress and see which farm needs water first</p>
-            <button type="button" id="heroOpenMenuBtn" class="hero-cta" data-i18n="hero_cta">Open Menu</button>
+            <button type="button" id="heroOpenMenuBtn" class="hero-cta">Login</button>
         </div>
     </div>
 </section>
@@ -927,6 +938,6 @@
     </div>
 </div>
 
-<script src="script.js?v=7"></script>
+<script src="script.js?v=10"></script>
 </body>
 </html>
