@@ -5,8 +5,9 @@ python-dotenv
 joblib
 numpy
 pandas
-scikit-learn
+scikit-learn==1.9.0
 pydantic
 openpyxl
 matplotlib
 httpx
+python-multipart
