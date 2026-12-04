@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 from datetime import date
 import os
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterator, Optional, Tuple
 
 import mysql.connector
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -87,10 +87,10 @@ if os.path.isdir(FRONTEND_DIR):
 # ==========================================
 
 @contextmanager
-def db_cursor(dictionary: bool = False, commit: bool = False):
+def db_cursor(dictionary: bool = False, commit: bool = False) -> Iterator[Tuple[Any, Any]]:
     """Yield a MySQL cursor with automatic commit/rollback and cleanup."""
-    connection = None
-    cursor = None
+    connection: Any = None
+    cursor: Any = None
     try:
         connection = get_connection()
         cursor = connection.cursor(dictionary=dictionary)
@@ -286,6 +286,14 @@ def get_metadata(officer: Dict[str, Any] = Depends(get_current_officer)):
 def api_login(payload: LoginRequest):
     """Authenticate an officer account and return a signed Bearer token + role/jurisdiction."""
     return authenticate_officer(payload.username, payload.password)
+
+
+@app.post("/api/auth/demo-login")
+def api_demo_login():
+    """Sign in directly as the District Supervisor (admin_all) demo user."""
+    demo_user = (os.getenv("DEMO_ADMIN_USERNAME") or "admin_all").strip()
+    demo_pass = os.getenv("DEMO_ADMIN_PASSWORD") or "Admin@123"
+    return authenticate_officer(demo_user, demo_pass)
 
 
 @app.post("/api/auth/logout")

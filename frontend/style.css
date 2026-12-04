@@ -2014,6 +2014,7 @@ td,
     background: rgba(233, 245, 238, 0.2);
     border: 1px solid rgba(233, 245, 238, 0.4);
     color: #e9f5ee;
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
 }
 
@@ -2163,6 +2164,20 @@ td,
 
 .login-submit-btn:hover {
     background: linear-gradient(135deg, #357c5d 0%, #4da57d 100%);
+}
+
+.demo-login-btn {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(167, 243, 208, 0.35);
+    color: #d1fae5;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.demo-login-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
 }
 
 .login-links-row {

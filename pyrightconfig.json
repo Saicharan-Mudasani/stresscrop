@@ -1,4 +1,7 @@
 {
   "include": ["backened"],
-  "extraPaths": ["./backened"]
+  "extraPaths": [
+    "./backened",
+    "C:/Users/Racharla Abhinavteja/AppData/Local/Programs/Python/Python314/Lib/site-packages"
+  ]
 }

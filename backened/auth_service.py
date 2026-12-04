@@ -86,7 +86,7 @@ def decode_access_token(token: str) -> Dict[str, Any]:
 
 def ensure_auth_tables(conn: Any) -> None:
     """Create officer_accounts and officer_sessions tables if missing and seed initial officers."""
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         if get_db_backend() == "sqlite":
             cur.execute("""
@@ -195,7 +195,7 @@ def authenticate_officer(username: str, password: str) -> Dict[str, Any]:
     conn = get_connection()
     try:
         ensure_auth_tables(conn)
-        cur = conn.cursor(dictionary=True)
+        cur: Any = conn.cursor(dictionary=True)
         try:
             cur.execute(
                 """
@@ -281,7 +281,7 @@ def get_current_officer(request: Request) -> Dict[str, Any]:
     conn = get_connection()
     try:
         ensure_auth_tables(conn)
-        cur = conn.cursor(dictionary=True)
+        cur: Any = conn.cursor(dictionary=True)
         try:
             cur.execute(
                 "SELECT session_id, revoked FROM officer_sessions WHERE session_id = %s AND user_id = %s",
@@ -342,7 +342,7 @@ def assert_village_authorized(officer: Dict[str, Any], village_id: int) -> None:
     if role == "mandal_officer":
         conn = get_connection()
         try:
-            cur = conn.cursor(dictionary=True)
+            cur: Any = conn.cursor(dictionary=True)
             try:
                 cur.execute("SELECT mandal_id FROM villages WHERE village_id = %s", (village_id,))
                 row = cur.fetchone()
@@ -360,7 +360,7 @@ def assert_farmer_authorized(officer: Dict[str, Any], farmer_id: int) -> None:
     """Verify the authenticated officer has jurisdiction over the given farmer_id."""
     conn = get_connection()
     try:
-        cur = conn.cursor(dictionary=True)
+        cur: Any = conn.cursor(dictionary=True)
         try:
             cur.execute(
                 """
@@ -388,7 +388,7 @@ def assert_field_authorized(officer: Dict[str, Any], field_id: int) -> None:
     """Verify the authenticated officer has jurisdiction over the given field_id."""
     conn = get_connection()
     try:
-        cur = conn.cursor(dictionary=True)
+        cur: Any = conn.cursor(dictionary=True)
         try:
             cur.execute(
                 """

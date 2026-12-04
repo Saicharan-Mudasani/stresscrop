@@ -2333,6 +2333,38 @@ if ($("forgotPasswordBtn")) {
     });
 }
 
+if ($("demoUserBtn")) {
+    $("demoUserBtn").addEventListener("click", async () => {
+        const msgEl = $("loginMessage");
+        const btn = $("demoUserBtn");
+        if (msgEl) msgEl.classList.add("hidden");
+
+        btn.disabled = true;
+        btn.textContent = "Opening Demo User...";
+        try {
+            const res = await fetch(`${API_URL}/api/auth/demo-login`, { method: "POST" });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.detail || "Demo login failed");
+            }
+            setAuthToken(data.access_token);
+            applyOfficerSession(data.officer);
+            const landing = data.officer.role === "mandal_officer" ? "mandal" : "village";
+            showPage(landing);
+            await loadAllData(true);
+        } catch (err) {
+            if (msgEl) {
+                msgEl.textContent = err.message;
+                msgEl.className = "login-msg";
+                msgEl.classList.remove("hidden");
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Demo User";
+        }
+    });
+}
+
 if ($("loginForm")) {
     $("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
