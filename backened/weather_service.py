@@ -1,10 +1,12 @@
 """Live 24-hour rainfall forecast and smart irrigation advisory via Open-Meteo API."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
+
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 # Real coordinates for Telangana & Andhra Pradesh districts/villages in cropcare_db
 LOCATION_COORDS: Dict[str, Tuple[float, float]] = {
@@ -80,6 +82,64 @@ def _resolve_coordinates(village_name: Optional[str], district_name: Optional[st
             if coords:
                 return coords
     return None
+
+
+def _fetch_met_no_24h(lat: float, lon: float) -> Optional[Dict[str, Any]]:
+    """Fallback 24h precipitation forecast via MET Norway Locationforecast 2.0 (no API key required)."""
+    try:
+        resp = httpx.get(
+            "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+            params={"lat": round(lat, 4), "lon": round(lon, 4)},
+            headers={"User-Agent": "GramDrishtiAI/1.0 (https://github.com/abhhe/stresscrop)"},
+            timeout=8.0,
+        )
+        resp.raise_for_status()
+        timeseries = ((resp.json() or {}).get("properties") or {}).get("timeseries") or []
+        if not timeseries:
+            return None
+
+        hourly_items: List[Tuple[str, float]] = []
+        for entry in timeseries[:24]:
+            ts_str = entry.get("time") or ""
+            data = entry.get("data") or {}
+            next1 = (data.get("next_1_hours") or {}).get("details") or {}
+            next6 = (data.get("next_6_hours") or {}).get("details") or {}
+            if "precipitation_amount" in next1:
+                amt = float(next1["precipitation_amount"] or 0.0)
+            elif "precipitation_amount" in next6:
+                amt = round(float(next6["precipitation_amount"] or 0.0) / 6.0, 2)
+            else:
+                amt = 0.0
+            try:
+                dt_ist = datetime.fromisoformat(ts_str.replace("Z", "+00:00")).astimezone(_IST)
+                hhmm = dt_ist.strftime("%H:%M")
+            except Exception:
+                hhmm = ts_str[11:16]
+            hourly_items.append((hhmm, amt))
+
+        total_rain = round(sum(a for _, a in hourly_items), 1)
+        rainy_indices = [i for i, (_, a) in enumerate(hourly_items) if a >= 0.1]
+        if rainy_indices:
+            start_hh = hourly_items[rainy_indices[0]][0]
+            end_hh = hourly_items[rainy_indices[-1]][0]
+            forecast_period = f"{start_hh}–{end_hh} IST" if start_hh != end_hh else f"Around {start_hh} IST"
+        else:
+            forecast_period = "No measurable rainfall windows in next 24h"
+
+        return {
+            "available": True,
+            "status_text": "Forecast retrieved",
+            "rainfall_expected": total_rain >= 1.0,
+            "expected_rainfall_mm": total_rain,
+            "forecast_period": forecast_period,
+            "confidence_pct": 70 if total_rain >= 1.0 else 0,
+            "updated_at": datetime.now(_IST).strftime("%Y-%m-%d %H:%M IST"),
+            "provider": "MET Norway (Fallback)",
+            "latitude": lat,
+            "longitude": lon,
+        }
+    except Exception:
+        return None
 
 
 def fetch_24h_rainfall_forecast(
@@ -168,7 +228,7 @@ def fetch_24h_rainfall_forecast(
             "expected_rainfall_mm": total_rain,
             "forecast_period": forecast_period,
             "confidence_pct": confidence_pct,
-            "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M IST"),
+            "updated_at": datetime.now(_IST).strftime("%Y-%m-%d %H:%M IST"),
             "provider": "Open-Meteo (Asia/Kolkata)",
             "latitude": lat,
             "longitude": lon,
@@ -188,6 +248,20 @@ def fetch_24h_rainfall_forecast(
         _CACHE[coords] = (now, result)
         return dict(result)
     except Exception as exc:
+        met_fallback = _fetch_met_no_24h(lat, lon)
+        if met_fallback:
+            if (district_name or "").strip().lower() == "guntur" and not met_fallback["rainfall_expected"]:
+                met_fallback.update({
+                    "status_text": "Demo Rain Alert (Simulated 24h Forecast)",
+                    "rainfall_expected": True,
+                    "expected_rainfall_mm": 14.5,
+                    "forecast_period": "18:00–23:00 IST (Simulated)",
+                    "confidence_pct": 85,
+                    "provider": "Demo Rain Scenario (Guntur District)",
+                    "is_demo_forecast": True,
+                })
+            _CACHE[coords] = (now, met_fallback)
+            return dict(met_fallback)
         if cached:
             stale = dict(cached[1])
             stale["stale_cache"] = True
@@ -200,7 +274,7 @@ def fetch_24h_rainfall_forecast(
                 "expected_rainfall_mm": 14.5,
                 "forecast_period": "18:00–23:00 IST (Simulated)",
                 "confidence_pct": 85,
-                "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M IST"),
+                "updated_at": datetime.now(_IST).strftime("%Y-%m-%d %H:%M IST"),
                 "provider": "Demo Rain Scenario (Guntur District)",
                 "is_demo_forecast": True,
             }
