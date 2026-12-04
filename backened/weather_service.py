@@ -18,6 +18,7 @@ LOCATION_COORDS: Dict[str, Tuple[float, float]] = {
     "pedaravuru": (16.2314, 80.6594),
     "nidamarru": (16.4536, 80.5289),
     "kambadur": (14.3453, 77.2244),
+    "kalyandurg": (14.5500, 77.1100),
     "rangareddy": (17.2500, 78.2000),
     "mahabubnagar": (16.7488, 78.0035),
     "guntur": (16.3067, 80.4365),
@@ -35,7 +36,33 @@ LOCATION_COORDS: Dict[str, Tuple[float, float]] = {
 }
 
 _CACHE: Dict[Tuple[float, float], Tuple[float, Dict[str, Any]]] = {}
+_GEO_CACHE: Dict[str, Optional[Tuple[float, float]]] = {}
 _CACHE_TTL_SECONDS = 600.0
+
+
+def _geocode_location(name: str) -> Optional[Tuple[float, float]]:
+    """Look up coordinates via Open-Meteo Geocoding API when a village/district is not in LOCATION_COORDS."""
+    key = name.strip().lower()
+    if not key:
+        return None
+    if key in _GEO_CACHE:
+        return _GEO_CACHE[key]
+    try:
+        resp = httpx.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": name.strip(), "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
+            timeout=5.0,
+        )
+        resp.raise_for_status()
+        results = (resp.json() or {}).get("results") or []
+        if results:
+            coords = (float(results[0]["latitude"]), float(results[0]["longitude"]))
+            _GEO_CACHE[key] = coords
+            return coords
+    except Exception:
+        pass
+    _GEO_CACHE[key] = None
+    return None
 
 
 def _resolve_coordinates(village_name: Optional[str], district_name: Optional[str]) -> Optional[Tuple[float, float]]:
@@ -47,6 +74,11 @@ def _resolve_coordinates(village_name: Optional[str], district_name: Optional[st
             norm_plain = key.strip().lower()
             if norm_plain in LOCATION_COORDS:
                 return LOCATION_COORDS[norm_plain]
+    for key in (village_name, district_name):
+        if key:
+            coords = _geocode_location(key)
+            if coords:
+                return coords
     return None
 
 
@@ -85,9 +117,21 @@ def fetch_24h_rainfall_forecast(
     }
 
     try:
-        resp = httpx.get(url, params=params, timeout=5.0)
-        resp.raise_for_status()
-        payload = resp.json()
+        last_exc: Optional[Exception] = None
+        payload: Dict[str, Any] = {}
+        for attempt in range(2):
+            try:
+                resp = httpx.get(url, params=params, timeout=8.0)
+                resp.raise_for_status()
+                payload = resp.json()
+                last_exc = None
+                break
+            except Exception as attempt_exc:
+                last_exc = attempt_exc
+                if attempt == 0:
+                    time.sleep(0.3)
+        if last_exc is not None:
+            raise last_exc
         hourly = payload.get("hourly") or {}
         times: List[str] = hourly.get("time") or []
         precip: List[Any] = hourly.get("precipitation") or []
@@ -144,6 +188,10 @@ def fetch_24h_rainfall_forecast(
         _CACHE[coords] = (now, result)
         return dict(result)
     except Exception as exc:
+        if cached:
+            stale = dict(cached[1])
+            stale["stale_cache"] = True
+            return stale
         if (district_name or "").strip().lower() == "guntur":
             return {
                 "available": True,
