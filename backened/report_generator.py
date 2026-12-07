@@ -2,14 +2,14 @@
 
 from datetime import datetime
 from io import BytesIO
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib.backends.backend_pdf import PdfPages
 import matplotlib.pyplot as plt
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Alignment, Color, Font, PatternFill
 
 REPORT_TITLES = {
     "village": "Village-wise Crop Stress Report",
@@ -32,7 +32,7 @@ def _scope_description(analytics: Dict[str, Any], location_label: str) -> str:
     )
 
 
-def _format_water_str(w: Dict[str, Any]) -> str:
+def _format_water_str(w: Optional[Dict[str, Any]]) -> str:
     if not w or not w.get("calculable"):
         return "Unavailable"
     return f"{w['water_m3']} m³ ({w['water_litres']:,} L)"
@@ -50,13 +50,13 @@ def generate_excel_report(
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     scope = _scope_description(analytics, location_label)
 
-    header_fill = PatternFill("solid", fgColor="1B4332")
-    sub_fill = PatternFill("solid", fgColor="E9F5EE")
+    header_fill = PatternFill("solid", fgColor=Color(rgb="1B4332"))
+    sub_fill = PatternFill("solid", fgColor=Color(rgb="E9F5EE"))
     header_font = Font(color="FFFFFF", bold=True, size=11)
     title_font = Font(color="1B4332", bold=True, size=15)
     bold_font = Font(bold=True)
 
-    ws1 = wb.active
+    ws1: Any = wb.active
     ws1.title = "Executive Summary"
     ws1["A1"] = f"GramDrishti AI - {title}"
     ws1["A1"].font = title_font
@@ -103,7 +103,7 @@ def generate_excel_report(
     ws1.column_dimensions["B"].width = 24
     ws1.column_dimensions["C"].width = 36
 
-    ws2 = wb.create_sheet("Farmer & Field Analysis")
+    ws2: Any = wb.create_sheet("Farmer & Field Analysis")
     cols2 = [
         "Urgency Rank", "Farmer ID", "Farmer Name", "Phone", "Field ID", "Field Name",
         "Mandal", "Village", "Crop", "Growth Stage", "Area (Acres)",
@@ -153,7 +153,7 @@ def generate_excel_report(
         max_len = max((len(str(c.value or "")) for c in col), default=12)
         ws2.column_dimensions[col[0].column_letter].width = min(max_len + 3, 42)
 
-    ws3 = wb.create_sheet("Aggregated Breakdown")
+    ws3: Any = wb.create_sheet("Aggregated Breakdown")
     charts = analytics["charts"]
     if report_type == "mandal":
         headers3 = ["Mandal", "District", "Villages", "Farmers", "Fields", "Area (Acres)", "Low", "Medium", "High", "High Priority Cases", "Avg Stress Score"]
@@ -206,7 +206,7 @@ def generate_pdf_report(
     buf = BytesIO()
     with PdfPages(buf) as pdf:
         fig = plt.figure(figsize=(11, 8.5))
-        ax = fig.add_axes([0.05, 0.05, 0.9, 0.9])
+        ax = fig.add_axes((0.05, 0.05, 0.9, 0.9))
         ax.axis("off")
 
         ax.text(0.0, 0.96, "GRAMDRISHTI AI — INTELLIGENT CROP STRESS & IRRIGATION DECISION SUPPORT", fontsize=10, fontweight="bold", color="#2D6A4F")
@@ -279,7 +279,7 @@ def generate_pdf_report(
         ax4.tick_params(axis="x", labelsize=8)
         ax4.set_title("Historical Trend", fontsize=10, fontweight="bold")
 
-        plt.tight_layout(rect=[0, 0, 1, 0.94])
+        plt.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
         pdf.savefig(fig)
         plt.close(fig)
 

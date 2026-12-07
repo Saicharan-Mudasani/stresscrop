@@ -262,10 +262,15 @@ def map_priority_tier(priority_category: str) -> str:
     return "Low Priority"
 
 
+def _num_array(df: pd.DataFrame, col: str, default: float) -> np.ndarray:
+    """Convert a DataFrame column to a float NumPy array, filling missing values with default."""
+    return pd.Series(pd.to_numeric(df[col], errors="coerce"), index=df.index).fillna(default).to_numpy()
+
+
 def calculate_irrigation_priority(data: pd.DataFrame, stress_index: np.ndarray):
     """Compute rule-based irrigation priority score (0-100) and category."""
-    sm_vals = pd.to_numeric(data["soil_moisture_m3_m3"], errors="coerce").fillna(TARGET_SOIL_MOISTURE).to_numpy()
-    rain_vals = pd.to_numeric(data["rainfall_mm_day"], errors="coerce").fillna(0.0).to_numpy()
+    sm_vals = _num_array(data, "soil_moisture_m3_m3", TARGET_SOIL_MOISTURE)
+    rain_vals = _num_array(data, "rainfall_mm_day", 0.0)
 
     moisture_deficit = np.clip((TARGET_SOIL_MOISTURE - sm_vals) / 0.22, 0, 1)
     rainfall_relief = np.clip(rain_vals / 18.0, 0, 1)
@@ -360,8 +365,15 @@ def calculate_water_requirement(
     Uses FAO-56 crop evapotranspiration ETc = ET0 * Kc(crop, stage), soil-specific field capacity
     and root-zone depth, 70% effective rainfall, and method application efficiency.
     """
-    required = [area_acres, soil_moisture_m3_m3, et0_mm_day, actual_et_mm_day, rainfall_mm_day]
-    if any(v is None or (isinstance(v, float) and not math.isfinite(v)) for v in required) or area_acres <= 0:
+    if (
+        area_acres is None
+        or soil_moisture_m3_m3 is None
+        or et0_mm_day is None
+        or actual_et_mm_day is None
+        or rainfall_mm_day is None
+        or not all(math.isfinite(float(v)) for v in (area_acres, soil_moisture_m3_m3, et0_mm_day, actual_et_mm_day, rainfall_mm_day))
+        or area_acres <= 0
+    ):
         return {
             "calculable": False,
             "water_m3": None,
@@ -511,12 +523,12 @@ def run_batch_stress_predictions(features_list: List[Dict[str, Any]]) -> List[Di
     pred_probs = classifier.predict_proba(input_df) if hasattr(classifier, "predict_proba") else None
     classes = list(classifier.classes_) if pred_probs is not None else []
 
-    sm_vals = pd.to_numeric(input_df["soil_moisture_m3_m3"], errors="coerce").fillna(TARGET_SOIL_MOISTURE).to_numpy()
-    rain_vals = pd.to_numeric(input_df["rainfall_mm_day"], errors="coerce").fillna(0.0).to_numpy()
-    et0_vals = pd.to_numeric(input_df["et0_mm_day"], errors="coerce").fillna(5.0).to_numpy()
-    act_et_vals = pd.to_numeric(input_df["actual_et_mm_day"], errors="coerce").fillna(3.5).to_numpy()
-    air_t_vals = pd.to_numeric(input_df["air_temperature_c"], errors="coerce").fillna(30.0).to_numpy()
-    rh_vals = pd.to_numeric(input_df["relative_humidity_pct"], errors="coerce").fillna(60.0).to_numpy()
+    sm_vals = _num_array(input_df, "soil_moisture_m3_m3", TARGET_SOIL_MOISTURE)
+    rain_vals = _num_array(input_df, "rainfall_mm_day", 0.0)
+    et0_vals = _num_array(input_df, "et0_mm_day", 5.0)
+    act_et_vals = _num_array(input_df, "actual_et_mm_day", 3.5)
+    air_t_vals = _num_array(input_df, "air_temperature_c", 30.0)
+    rh_vals = _num_array(input_df, "relative_humidity_pct", 60.0)
 
     water_balances: List[Dict[str, float]] = []
     depletion_ratios = np.zeros(len(rows))

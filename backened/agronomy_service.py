@@ -541,7 +541,7 @@ def localize_farmer_analysis_te(result: Dict[str, Any]) -> Dict[str, Any]:
         top = crops[0]
         top_c_te = TE_CROPS.get(top["crop_type"], top["crop_type"])
         top_pr_te = TE_PRIO.get(top.get("priority_tier") or "", top.get("priority_tier") or "")
-        crop_list_te = ", ".join(TE_CROPS.get(x, x) for x in (farmer.get("cultivated_crops") or []))
+        crop_list_te = ", ".join(str(TE_CROPS.get(str(x), x)) for x in (farmer.get("cultivated_crops") or []) if x)
 
         if any(x.get("stress_display") == "High" for x in crops):
             headline_te = f"అత్యవసరం: {top_c_te} పంటకు ముందుగా నీరు కావాలి ({top_pr_te})"

@@ -79,7 +79,7 @@ def _build_prioritisation_reason(rec: Dict[str, Any]) -> str:
 def get_filter_options() -> Dict[str, Any]:
     """Return cascading administrative options, crops, and observation date bounds from MySQL."""
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         cur.execute("""
             SELECT
@@ -157,7 +157,7 @@ def fetch_observations_with_predictions(
 ) -> Dict[str, Any]:
     """Fetch field & observation records, deduplicating saved reports and scoring unscored observations."""
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         where_clauses = []
         params: List[Any] = []
@@ -350,7 +350,7 @@ def _generate_insights(
 
     insights: List[str] = []
 
-    by_village = defaultdict(lambda: {"total": 0, "high": 0, "stress_sum": 0.0})
+    by_village: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"total": 0, "high": 0, "stress_sum": 0.0})
     for r in latest_records:
         v = r["village_name"]
         by_village[v]["total"] += 1
@@ -547,7 +547,7 @@ def build_dashboard_analytics(
     ][:8]
 
     # Village-wise aggregation (including unique farmer counts)
-    v_agg = defaultdict(lambda: {
+    v_agg: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
         "village_id": None, "village_name": "", "mandal_id": None, "mandal_name": "",
         "farmers": set(), "fields": 0, "area_acres": 0.0,
         "low": 0, "moderate": 0, "high": 0,
@@ -608,7 +608,7 @@ def build_dashboard_analytics(
     )
 
     # Mandal-wise aggregation
-    m_agg = defaultdict(lambda: {
+    m_agg: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
         "mandal_id": None, "mandal_name": "", "district": "",
         "villages": set(), "farmers": set(), "fields": 0, "area_acres": 0.0,
         "low": 0, "moderate": 0, "high": 0, "stress_sum": 0.0, "prio_sum": 0.0, "sm_sum": 0.0, "attn": 0,
@@ -654,7 +654,7 @@ def build_dashboard_analytics(
     )
 
     # Crop-wise aggregation
-    c_agg = defaultdict(lambda: {
+    c_agg: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
         "crop_type": "", "fields": 0, "area_acres": 0.0,
         "low": 0, "moderate": 0, "high": 0, "stress_sum": 0.0, "sm_sum": 0.0, "prio_sum": 0.0,
     })
@@ -691,7 +691,7 @@ def build_dashboard_analytics(
     for r in ranked_fields:
         tier_counts[r["priority_tier"]] += 1
 
-    d_agg = defaultdict(lambda: {
+    d_agg: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
         "count": 0, "stress_sum": 0.0, "sm_sum": 0.0, "temp_sum": 0.0,
         "hum_sum": 0.0, "rain_sum": 0.0, "high_cnt": 0, "attn_cnt": 0,
     })
@@ -734,7 +734,7 @@ def build_dashboard_analytics(
     farmer_directory: List[Dict[str, Any]] = []
 
     conn_f = get_connection()
-    cur_f = conn_f.cursor(dictionary=True)
+    cur_f: Any = conn_f.cursor(dictionary=True)
     try:
         cur_f.execute("""
             SELECT f.farmer_id, f.farmer_name, f.phone,
@@ -752,7 +752,7 @@ def build_dashboard_analytics(
     # Fetch recent Village Officer field actions & follow-ups for Mandal monitoring
     recent_officer_actions: List[Dict[str, Any]] = []
     conn_act = get_connection()
-    cur_act = conn_act.cursor(dictionary=True)
+    cur_act: Any = conn_act.cursor(dictionary=True)
     try:
         ensure_decisions_table(conn_act)
         act_where = []
@@ -1007,7 +1007,7 @@ def _record_prediction_history(rows: List[Dict[str, Any]]) -> None:
 def get_farmer_prediction_history(farmer_id: int, limit: int = 30) -> List[Dict[str, Any]]:
     _ensure_prediction_history_table()
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         cur.execute("""
             SELECT ph.*, fl.field_name, fo.observation_date
@@ -1042,7 +1042,7 @@ def get_farmer_multi_crop_analysis(
     recommend crop-specific irrigation methods, and build an officer action plan.
     """
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         cur.execute("""
             SELECT
@@ -1220,7 +1220,7 @@ def get_farmer_multi_crop_analysis(
             rec["recommended_action"] = derive_recommended_action(
                 rec["irrigation_priority_category"],
                 rec["predicted_stress_risk"],
-                sm,
+                sm if sm is not None else 0.0,
                 rain if rain is not None else 0.0,
             )
             rec["water_recommendation"] = calculate_water_requirement(
@@ -1358,7 +1358,7 @@ def get_farmer_multi_crop_analysis(
     decisions_by_field: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
     if fields:
         conn_d = get_connection()
-        cur_d = conn_d.cursor(dictionary=True)
+        cur_d: Any = conn_d.cursor(dictionary=True)
         try:
             ensure_decisions_table(conn_d)
             fids = [f["field_id"] for f in fields]

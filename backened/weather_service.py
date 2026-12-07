@@ -210,7 +210,7 @@ def fetch_24h_rainfall_forecast(
             start_hh = times[rainy_indices[0]][11:16]
             end_hh = times[rainy_indices[-1]][11:16]
             forecast_period = f"{start_hh}–{end_hh} IST" if start_hh != end_hh else f"Around {start_hh} IST"
-            rainy_probs = [clean_probs[i] for i in rainy_indices if clean_probs[i] is not None]
+            rainy_probs = [prob for i in rainy_indices if (prob := clean_probs[i]) is not None]
             confidence_pct = int(round(max(rainy_probs))) if rainy_probs else None
         else:
             forecast_period = "No measurable rainfall windows in next 24h"

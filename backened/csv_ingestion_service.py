@@ -62,10 +62,11 @@ def _parse_field_id(raw_val: Any) -> Optional[int]:
         return None
 
 
-def _opt_num(row: pd.Series, col: str, min_val: Optional[float] = None, max_val: Optional[float] = None) -> Optional[float]:
-    if col not in row or pd.isna(row[col]) or str(row[col]).strip() == "":
+def _opt_num(row: Dict[str, Any], col: str, min_val: Optional[float] = None, max_val: Optional[float] = None) -> Optional[float]:
+    raw = row.get(col)
+    if col not in row or raw is None or bool(pd.isna(raw)) or str(raw).strip() == "":
         return None
-    val = float(row[col])
+    val = float(raw)
     if min_val is not None and val < min_val:
         raise ValueError(f"{col} ({val}) is below minimum {min_val}")
     if max_val is not None and val > max_val:
@@ -91,7 +92,7 @@ def ingest_prediction_csv(csv_bytes: bytes, filename: str) -> Dict[str, Any]:
         raise ValueError(f"CSV is missing required columns: {', '.join(missing_cols)}")
 
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     accepted = 0
     rejected_details: List[Dict[str, Any]] = []
     seen_keys = set()
@@ -103,8 +104,7 @@ def ingest_prediction_csv(csv_bytes: bytes, filename: str) -> Dict[str, Any]:
         cur.execute("SELECT field_id, observation_date FROM field_observations")
         existing_obs = {(r["field_id"], str(r["observation_date"])) for r in cur.fetchall()}
 
-        for idx, row in df.iterrows():
-            row_num = int(idx) + 2  # 1-based + header
+        for row_num, row in enumerate(df.to_dict("records"), start=2):  # 1-based + header
             try:
                 fid = _parse_field_id(row["field_id"])
                 if fid is None or fid not in fields_map:
@@ -243,11 +243,11 @@ def ingest_training_csv(csv_bytes: bytes, filename: str) -> Dict[str, Any]:
     if bad_risk:
         raise ValueError(f"Invalid stress_risk labels found: {sorted(bad_risk)}. Expected subset of {sorted(VALID_STRESS_LABELS)}")
 
-    if df["stress_risk"].isna().any() or df["stress_index_0_1"].isna().any():
+    if bool(df["stress_risk"].isna().any()) or bool(df["stress_index_0_1"].isna().any()):
         raise ValueError("Labelled training CSV contains missing stress_risk or stress_index_0_1 target values.")
 
-    stress_vals = pd.to_numeric(df["stress_index_0_1"], errors="coerce")
-    if stress_vals.isna().any() or (stress_vals < 0).any() or (stress_vals > 1).any():
+    stress_vals = pd.Series(pd.to_numeric(df["stress_index_0_1"], errors="coerce"))
+    if bool(stress_vals.isna().any()) or bool((stress_vals < 0).any()) or bool((stress_vals > 1).any()):
         raise ValueError("stress_index_0_1 must contain numeric values strictly between 0 and 1.")
 
     os.makedirs(DATASETS_DIR, exist_ok=True)
@@ -293,7 +293,7 @@ def ingest_training_csv(csv_bytes: bytes, filename: str) -> Dict[str, Any]:
 def get_ingestion_logs(limit: int = 30) -> List[Dict[str, Any]]:
     ensure_ingestion_table()
     conn = get_connection()
-    cur = conn.cursor(dictionary=True)
+    cur: Any = conn.cursor(dictionary=True)
     try:
         cur.execute(
             "SELECT * FROM data_ingestion_logs ORDER BY uploaded_at DESC, log_id DESC LIMIT %s",
